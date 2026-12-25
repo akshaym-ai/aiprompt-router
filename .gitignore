@@ -6,3 +6,5 @@ router.toml
 router-decisions.jsonl
 *.jsonl
 .pytest_cache/
+build/
+!benchmarks/results/*.jsonl
