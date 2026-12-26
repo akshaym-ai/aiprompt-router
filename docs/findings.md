@@ -142,10 +142,15 @@ everything, because a stronger model nearly always looks a little better.
 **How we fixed it:** we put everything in dollars: the price, the time you wait, and what a wrong answer would cost you. The
 lowest total wins. Now Opus has to be worth its price.
 
+**Why it needs history:** one result can be luck. With enough of them, the router can tell "Sonnet is bad at this kind of work" from
+"Sonnet had one bad day". It uses the latest 5,000 tasks, and newer ones count more.
+[How much it remembers, and why](design.md#how-much-does-it-remember-and-why).
+
 **What works now:** on our 32 tasks it cost 58% less than always using Opus and was about a quarter faster. It really mixes
 models, and moves up when one struggles.
 
-**What still doesn't work:** it has not beaten plain Sonnet, and it learns the wrong thing when nobody notices a mistake. [What we plan to do about it](roadmap.md#what-to-improve-in-order).
+**What still doesn't work:** it has not beaten plain Sonnet. It learns the wrong thing when nobody notices a mistake. And while it
+is new, one complaint can send everything to Opus. [What we plan to do about it](roadmap.md#what-to-improve-in-order).
 
 ## What makes the learned router work
 

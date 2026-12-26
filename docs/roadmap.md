@@ -73,6 +73,9 @@ codebases and long chats.
 
 ### 5. Learn faster
 
+**Fix first: it overreacts while it is new.** With no history, one complaint sends all normal work to Opus, and it stays there.
+[Details](design.md#how-much-does-it-remember-and-why).
+
 The simulation shows a lot of room: $1.00 per task against a perfect $0.74. Ideas: look at the project as well as
 the prompt, and let people choose to share results without sharing topics.
 

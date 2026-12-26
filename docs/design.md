@@ -12,6 +12,7 @@ What we considered for each part of the router, what we chose and why. The numbe
 | [How is the model chosen?](#how-is-the-model-chosen) | Lowest expected total cost, learned from past work |
 | [How does it know what worked?](#how-does-it-know-what-worked) | Test results, failing commands and complaints |
 | [When is Opus used?](#when-is-opus-used) | When it is the best value, when others get stuck, and to review risky work |
+| [How much does it remember, and why?](#how-much-does-it-remember-and-why) | The latest 5,000 tasks, with newer ones counting more |
 | [What is stored?](#what-is-stored) | Numbers only, on your machine |
 | [What if something breaks?](#what-if-something-breaks) | Your prompt still goes through |
 
@@ -98,6 +99,38 @@ for 3,000 tasks.
 | **Sonnet builds, a fresh Opus subagent reviews (chosen, for risky work)** | $0.72 on the same task. Starts with a small context, so it is cheaper than switching the whole chat |
 | **Move up when a model gets stuck (chosen)** | Haiku to Sonnet to Opus, one step at a time, and it remembers |
 | **Start on Opus when it is the best value (chosen)** | Happens for some risky work, or once Sonnet has failed at similar work |
+
+## How much does it remember, and why?
+
+**It uses your latest 5,000 tasks.** One task is one new request, with all the steps it took. "Yes, go ahead" is not
+counted as a new one.
+
+**Newer tasks count more.** After 1,000 newer tasks, an old one counts half. After 5,000, it hardly counts. At 20 tasks a day,
+1,000 tasks is about 50 working days. Models improve and your code changes, so old results should not decide forever.
+
+**It takes little space:** about 4 MB for 5,000 tasks. It is kept when you close `ccr`. Tasks older than the latest
+5,000 are no longer used, but they stay in the file until you delete it.
+
+**Why it is useful.** Without history, every prompt would be a fresh guess. With it, the router can:
+
+- **Learn from its mistakes.** If Sonnet failed at your payment code, similar work can go to Opus next time.
+- **Save money.** If Haiku keeps getting something right, there is no reason to pay for more.
+- **Fit your work.** Our averages are only the starting point. Your own results take over.
+- **Stay calm.** With enough history, one bad answer changes similar work and leaves the rest alone.
+
+We checked that last point. Sonnet did a number of normal tasks well, then failed one. Where did the next task go?
+
+| Good tasks before the failure | Similar work moved to Opus | Unrelated work moved to Opus |
+|---:|---:|---:|
+| 0 | 100% | 100% |
+| 10 | 86% | 47% |
+| 50 | 50% | 1% |
+| 200 | 36% | 0% |
+
+**The weak spot is the start.** With no history, one complaint sends all normal work to Opus. It also stays there: in our test,
+98% of the next 300 tasks used Opus, even though Sonnet would have got them right. The router rarely retries the cheaper
+model, so it does not find out. [Fixing this is on the roadmap](roadmap.md#5-learn-faster). Until then, if it gets stuck
+on Opus, delete `~/.claude-router/learning.db` to start over.
 
 ## What is stored?
 

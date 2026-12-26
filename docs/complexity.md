@@ -61,6 +61,9 @@ complex work three times, and on risky work five times.
 | Lower cost | `failure_cost = 2`, `review = false` |
 | Less waiting | `minute_value = 0.50` |
 
+**How much it remembers.** The latest 5,000 tasks, with newer ones counting more.
+[Why, and what that changes](design.md#how-much-does-it-remember-and-why).
+
 **What is stored.** `~/.claude-router/learning.db` holds numbers, never prompt text. The numbers still
 hint at the topic of each prompt, so the file is readable only by you. Delete it to start over.
 
