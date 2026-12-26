@@ -74,26 +74,78 @@ Two surprises:
 
 ## How the design changed
 
-| Design | Idea | What happened |
+We built five versions. Each one fixed a problem we found in the one before.
+
+| Version | In simple words | Why we moved on |
 |---|---|---|
-| 1. `score` | Rate each prompt from 0 to 1 | As expensive as always Opus: $9.11 against $9.01 on 18 tasks |
-| 2. `start_cheap` | Begin on Haiku, move up on trouble | Very cheap, $0.73, but missed one task and never noticed |
-| 3. Plan on Opus, build on Sonnet | Opus thinks, Sonnet types | $1.08 against $0.88 for Opus alone. Opus did most of the work, and each switch reloaded the chat |
-| 4. `build_review` | Sonnet builds, a separate Opus subagent reviews | $0.72 against $0.88 for Opus alone on the billing task. Still a fixed rule |
-| 5. `learned` | Learn from results | The current default |
+| 1. `score` | Rate how hard the prompt sounds, then pick a model | Saved no money |
+| 2. `start_cheap` | Start on Haiku, move up when something breaks | Missed mistakes that nobody noticed |
+| 3. Opus plans | Opus makes the plan, Sonnet writes the code | Cost more than Opus alone |
+| 4. `build_review` | Sonnet writes the code, Opus checks it | Worked, but could not learn |
+| 5. `learned` | Look at what worked before and pick the best value | This is what we use now |
 
-**Why scoring failed.** "How hard does this sound?" is not "what is the cheapest model that will get this right?"
-We had also checked it against our own labels, and those called work hard that Haiku can do.
+### 1. Rate how hard the prompt sounds
 
-**Why starting on Haiku was not enough.** It reacts to loud failures, such as a crashing command. On the CommonMark
-task Haiku got 6 of 652 examples wrong and nothing visibly broke.
+**The idea:** a local model gives each prompt a score from 0 (easy) to 1 (hard). Easy work goes to Haiku, normal work to
+Sonnet and hard work to Opus.
+
+**What didn't work:** it saved nothing. 18 tasks cost $9.11 with this router, and $9.01 with Opus alone. Hard tasks make
+up most of the bill, and it sent them to Opus even when a cheaper model could do them.
+
+**What we learned:** "how hard does this sound?" is the wrong question. The right one is "what is the cheapest model
+that will get this right?"
+
+### 2. Start cheap, move up when something breaks
+
+**The idea:** don't guess. Start most work on Haiku, and move to a stronger model if commands keep failing or you say it
+is wrong.
+
+**What worked:** the same 18 tasks cost only $0.73.
+
+**What didn't work:** it solved 17 of the 18, and did not notice the one it got wrong. Haiku's CommonMark parser failed 6
+of 652 examples, but nothing crashed, so the router thought all was well.
+
+**What we learned:** some mistakes are silent. Waiting for something to break is not enough.
+
+### 3. Let Opus plan and Sonnet build
+
+**The idea:** use Opus only for the thinking, and let Sonnet do the typing.
+
+**What didn't work:** on a billing task it cost $1.08, while Opus doing everything cost $0.88. Opus still did most of the
+work, and every change of model had to load the whole chat again.
+
+**What we learned:** switching models in the middle of a chat is expensive.
+
+### 4. Let Sonnet build and Opus check
+
+**The idea:** turn it around. Sonnet does the work, then Opus checks it in a separate, short chat, so the long one is
+not loaded again.
+
+**What worked:** the same billing task cost $0.72, less than Opus alone.
+
+**What didn't work:** it was still a rule we wrote by hand. If Sonnet got worse, or your work was different from ours, it
+would keep making the same choice.
+
+**What we learned:** checking is worth keeping for risky work, but the router has to learn the rest by itself.
+
+### 5. Learn from what happened
+
+**The idea:** remember how each task went. For a new prompt, find similar past work and pick the best model from that.
+
+**What didn't work at first:** we told it to pick a model "close enough to the best". It slowly moved to Opus for
+everything, because a stronger model nearly always looks a little better.
+
+**How we fixed it:** we put everything in dollars: the price, the time you wait, and what a wrong answer would cost you. The
+lowest total wins. Now Opus has to be worth its price.
+
+**Where that leaves us:** it cost 58% less than always using Opus on our 32 tasks. It still has not beaten plain Sonnet, and
+it still learns the wrong thing when nobody notices a mistake. [What we plan to do about it](roadmap.md#what-to-improve-in-order).
 
 ## What makes the learned router work
 
 How it chooses is in the [model choice guide](complexity.md#learned). These details made the difference:
 
-- **Count a wrong answer as a cost.** Our first version looked for a model "close enough to the best", and drifted
-  to Opus whatever happened. Adding up price, waiting and mistakes in dollars fixed that.
+- **Count a wrong answer as a cost**, in dollars, next to price and waiting time.
 - **Mistakes on small work are cheap.** Without scaling by size, typo fixes went to Sonnet.
 - **Silence must count nearly as much as a complaint.** Otherwise every model we use looks worse than one we have
   never tried, and work drifts upwards.
