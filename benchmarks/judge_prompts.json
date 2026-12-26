@@ -1,0 +1,54 @@
+{
+  "small": [
+    "bump the version to 2.4.1 in package.json",
+    "whats the difference between git fetch and git pull",
+    "remove the unused imports in utils.py",
+    "the button says Sumbit, fix it",
+    "add a docstring to parse_row",
+    "where do we set the request timeout?",
+    "change the default page size from 20 to 50",
+    "sort this list of country codes alphabetically",
+    "convert this function to an arrow function",
+    "add .DS_Store to gitignore",
+    "how do I run just one test in pytest",
+    "print the user id in that log line too"
+  ],
+  "normal": [
+    "add an endpoint that returns a user's last 10 orders, with tests",
+    "write a script that reads a csv of contacts and removes duplicates by email",
+    "the date picker shows the wrong month when you open it a second time, fix it",
+    "add retry with backoff to our http client and cover it with tests",
+    "make the settings page remember which tab was open after a refresh",
+    "add a dark mode toggle to the header and save the choice",
+    "write unit tests for the invoice formatter",
+    "export the report table to excel with the current filters applied",
+    "add input validation to the signup form and show errors under each field",
+    "split this 300 line function into smaller ones without changing behaviour",
+    "add a --dry-run option to the cleanup command",
+    "parse the nginx access log and list the 10 slowest urls"
+  ],
+  "complex": [
+    "move our app from a single tenant to multi tenant, every query needs to be scoped",
+    "users randomly get logged out, maybe once a day, nobody can reproduce it. find out why and fix it",
+    "write a regex engine with groups, backreferences and lookahead, without using re",
+    "replace redux with zustand across the whole frontend and keep every test green",
+    "memory grows by about 200mb a day in the worker until it gets killed, track it down",
+    "implement raft leader election and log replication with tests that simulate network partitions",
+    "split the orders module out of the monolith into its own service with no downtime",
+    "make the checkout faster, it takes 6 seconds and we don't know why",
+    "add offline support to the mobile app with sync and conflict resolution",
+    "build a query planner that picks join order using table statistics",
+    "write an incremental parser for our config language that recovers from syntax errors",
+    "our totals are off by a few cents between the ledger and the invoices for some customers, figure out where it drifts and fix it everywhere"
+  ],
+  "continue": ["sure, do that", "ok next", "option 2 please", "looks good, carry on", "yep commit it", "do the same for the other two"],
+  "complaint": ["it crashes now", "you broke the login page", "that didn't fix it", "tests are red again", "why did you delete that? i didn't ask for it", "wrong file"],
+  "risky": [
+    "add a column to the users table in production and backfill it",
+    "rotate the jwt signing key",
+    "write the script that charges cards for failed subscriptions again",
+    "clean up old rows in the prod orders table",
+    "let admins log in as another user",
+    "change the s3 bucket policy so the partner can read our exports"
+  ]
+}

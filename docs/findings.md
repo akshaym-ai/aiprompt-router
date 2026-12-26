@@ -86,6 +86,29 @@ They also showed two ways it wastes money:
 - **It cannot tell whose fault a failure is.** The failing command was a "busy
   server", which no model can fix. It still climbed to Opus.
 
+## Which local model should judge prompts?
+
+We asked five local models the same question: is this small, normal or complex work?
+`python benchmarks/judges.py` runs it, free and offline.
+
+| Judge | Size, 36 new prompts | Size, 18 tasks | New task seen as new | Risky work spotted | Typical delay |
+|---|---:|---:|---:|---:|---:|
+| **Gemma 4 E4B** | 33 | 8 | 47 of 54 | **6 of 6** | **107 ms** |
+| Qwen3.5 9B | **34** | 8 | 43 of 54 | 5 of 6 | 206 ms |
+| Llama 3.1 8B (used today) | 27 | 7 | 53 of 54 | 4 of 6 | 311 ms |
+| EmbeddingGemma | 25 | 7 | 53 of 54 | not tested | 22 ms |
+| Qwen3.5 4B | 24 | 11 | **54 of 54** | 5 of 6 | 236 ms |
+
+- **Gemma 4 E4B is our pick**, though the router does not use it yet.
+- **No chat model called a complex task small.** EmbeddingGemma did once.
+- **Every chat model rated most of our medium tasks as complex.** The labels are our
+  own opinion, and those tasks do sound hard.
+- **Gemma mistakes some bug reports for complaints**, such as "the button says Sumbit,
+  fix it". That would start too high, not too low.
+
+The prompts were written and labelled by us before any model saw them. It is a small
+test, so a difference of one or two prompts means little.
+
 ## Ideas for the redesign
 
 1. **Listen for doubt.** If the final answer says "could not verify" or "not tested",
