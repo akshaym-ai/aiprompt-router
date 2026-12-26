@@ -17,7 +17,9 @@ not yet shown that it beats always using Sonnet.
 
 **Should you use it?**
 
-- **You mostly use Opus:** yes, try it. This is where it saves money.
+- **You mostly use Opus, or a pricier model such as Fable or Mythos:** yes, try it. This is where it saves money. We
+  measured the saving against Opus only. Fable's list price is twice as high, so there is more to save, but
+  we have not compared quality.
 - **You mostly use Sonnet:** do not expect savings yet. You would get Opus reviews on risky work.
 - **You only care about the lowest price:** Haiku did very well on small and ordinary tasks.
 
