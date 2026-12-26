@@ -350,7 +350,7 @@ model = "fable"
 
 [ollama]
 base_url = "http://localhost:11434"
-model = "gemma4:e4b"                # needs about 10 GB of memory; "qwen3:4b" needs 3 GB
+model = "gemma4:e4b"                # gemma4:e4b needs 10 GB of memory, qwen3:4b needs 3 GB
 embed_model = "embeddinggemma"      # finds similar past tasks, for strategy = "learned"
 timeout_s = 20
 keep_alive = "30m"                  # keep the classifier loaded between prompts

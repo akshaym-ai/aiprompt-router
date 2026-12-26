@@ -1,0 +1,91 @@
+# Where it stands, and what is next
+
+**In one line:** it works, it clearly saves money against always using Opus, and it has
+not yet shown that it beats always using Sonnet.
+
+## Where it stands
+
+| Claim | Evidence | How sure are we? |
+|---|---|---|
+| Cheaper than always Opus | 58% less on 32 real tasks, 31.0 solved against 32.0 | Good, for tasks like these |
+| Faster than always Opus | 69 minutes against 96 | Fair. Times were noisy |
+| Better than always Sonnet | **Not shown.** 31.0 solved for $8.58, against 31.8 for $7.68 | No |
+| Adapts when models or work change | Simulation only, about 4% better than Sonnet on average | Weak |
+| Moves up when a model struggles | Staged sessions went from Haiku to Sonnet to Opus | Good |
+| Local judging is good enough | 162 labelled prompts, 16 models | Good, though the labels are ours |
+| Opus reviews catch real problems | 4 of 5 reviews read reported a fix our tests did not cover | Weak. We did not confirm each one |
+
+**Should you use it?**
+
+- **You mostly use Opus:** yes, try it. This is where it saves money.
+- **You mostly use Sonnet:** do not expect savings yet. You would get Opus reviews on risky work.
+- **You only care about the lowest price:** Haiku did very well on small and ordinary tasks.
+
+## How it is tested
+
+| Kind | What it covers | Cost to run |
+|---|---|---|
+| 178 automated tests | Choosing, learning, moving up, reviews, privacy, logins, broken files, outages, setup, and the examples in these docs | Free, seconds |
+| [32 coding tasks](benchmarks.md) | Real Claude Code sessions checked by hidden tests | About $57 of usage for the last round |
+| [Simulation](findings.md#the-simulation) | 3,000 tasks in worlds where different models are best | Free |
+| [Judge comparison](judges.md) | Size, risk, speed and memory of local models | Free, but large downloads |
+| Staged sessions | Moving up and back down in one real chat | Under a dollar |
+
+**Not tested:**
+
+- Linux and Windows. We have only used a Mac.
+- API key login against the live API. It has automated tests only.
+- Long chats, vague requests and large codebases.
+- Many people using it, or anyone using it for weeks.
+
+## What to improve, in order
+
+### 1. Prove it on real work
+
+Everything else depends on this. Use the router on some days and plain Sonnet on others, for a few weeks, and
+compare cost, time and how often the work had to be redone.
+
+**Done when** we can say, with real numbers, who should use it and who should not.
+
+### 2. Know when an answer was wrong
+
+The router only learns what it can see. Ideas:
+
+- Notice whether a change was kept, reverted or merged.
+- Listen for doubt. Haiku once said its answer rested on "weak evidence", and the router ignored it.
+- Tell a busy server from a model that is stuck, so it does not move up for nothing.
+
+**Done when** fewer wrong answers are recorded as right.
+
+### 3. Spend less on reviews
+
+Reviews were $3.27 of the router's $17.17. The local judge also calls some hard but harmless work risky, 21 times in
+108 prompts.
+
+**Done when** the router costs no more than plain Sonnet on our tasks and still reviews every risky one.
+
+### 4. Find work that needs Opus
+
+Sonnet solved every one of the 32 tasks at least once, so our benchmark cannot show the value of moving up. We need vague requests, large
+codebases and long chats.
+
+**Done when** several tasks fail on Sonnet and pass on Opus, more than once.
+
+### 5. Learn faster
+
+The simulation shows a lot of room: $1.00 per task against a perfect $0.74. Ideas: look at the project as well as
+the prompt, and let people choose to share results without sharing topics.
+
+### 6. Make it easy for everyone
+
+- Try it on Linux and Windows.
+- Run the tests automatically on every change.
+- Publish it as a package, so there is nothing to clone.
+- Remember open chats after a restart.
+- Support other coding tools and other companies' models. Today it is Claude only.
+- Choose a licence. Until then, others have no clear right to reuse the code.
+
+## How to help
+
+The most useful thing is a prompt that went to the wrong model. Remove anything private, then open an issue with the
+prompt, the model it got, the model it needed, and what went wrong.

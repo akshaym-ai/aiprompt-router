@@ -35,7 +35,9 @@ def cmd_init(args: argparse.Namespace) -> int:
 def cmd_setup(args: argparse.Namespace) -> int:
     from .setup import run_setup
 
-    return run_setup(_load(args.config), check_only=args.cmd == "doctor", assume_yes=getattr(args, "yes", False))
+    cfg = _load(args.config)
+    return run_setup(cfg, check_only=args.cmd == "doctor", assume_yes=getattr(args, "yes", False),
+                     light=getattr(args, "light", False), has_config=Config.find(args.config) is not None)
 
 
 def cmd_serve(args: argparse.Namespace) -> int:
@@ -116,9 +118,9 @@ def build_parser() -> argparse.ArgumentParser:
             sp.add_argument("-c", "--config", help="path to a config file")
         return sp
 
-    command("setup", cmd_setup, "check requirements, download the local models, write a config").add_argument(
-        "-y", "--yes", action="store_true", help="download without asking"
-    )
+    sp = command("setup", cmd_setup, "check requirements, download the local models, write a config")
+    sp.add_argument("-y", "--yes", action="store_true", help="download without asking")
+    sp.add_argument("--light", action="store_true", help="use a smaller judge that needs 3 GB of memory instead of 10")
     command("learned", cmd_learned, "show what the learned strategy has seen so far")
     command("doctor", cmd_setup, "check requirements without changing anything")
     sub.add_parser("claude", help="run Claude Code through the router (same as `ccr`)")

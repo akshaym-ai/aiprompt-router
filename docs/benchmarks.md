@@ -352,12 +352,10 @@ limit, but the code they had already written passed.
 python benchmarks/classifier.py            # free: checks the 0-1 scoring
 python benchmarks/learning.py              # free: the simulation
 python benchmarks/summary.py --tasks       # free: the tables above, from our recorded runs
-python benchmarks/learning.py              # free: the simulation
-python benchmarks/summary.py --tasks       # free: the tables above, from our recorded runs
-python benchmarks/tasks.py results.jsonl --tasks 01,02 --modes haiku,router_learned_learned
+python benchmarks/tasks.py results.jsonl --tasks 01,02 --modes haiku,router_learned
 ```
 
-The first 18 tasks on all setups cost us about $22 of Claude usage, and everything since about $55. The runner does three at
+The first 18 tasks on all setups cost us about $22 of Claude usage, and everything since about $57. The runner does three at
 a time and continues where it stopped.
 
 Some tasks use public test suites. Sources and licences are in

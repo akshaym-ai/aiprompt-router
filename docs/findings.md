@@ -1,7 +1,7 @@
 # What we learned
 
 Everything we tried between 25 and 26 December 2026, including what did not work. Costs are estimated from
-list prices.
+list prices. See also [the design choices](design.md) and [what is next](roadmap.md).
 
 - [In short](#in-short)
 - [Results on 32 real tasks](#results-on-32-real-tasks)
@@ -10,7 +10,6 @@ list prices.
 - [The simulation](#the-simulation)
 - [Things we tried and dropped](#things-we-tried-and-dropped)
 - [What this does not show](#what-this-does-not-show)
-- [What is next](#what-is-next)
 - [Mistakes in our own testing](#mistakes-in-our-own-testing)
 
 ## In short
@@ -160,14 +159,6 @@ We made them as alike as real ones, and much of the lead went away.
 - **Times are rough.** Tasks 1 to 18 on single models ran on a laptop that overheated.
 - **The simulation is our own invention.** Its success rates are guesses, apart from the first world, which is
   roughly based on our results.
-
-## What is next
-
-1. **A pilot on real work**, with a few people, comparing the router with plain Sonnet. This matters most.
-2. **Share what is learned across a team.** One person makes too few tasks for the router to learn quickly.
-3. **Better signals.** Was the change kept, reverted or merged? That says more than silence.
-4. **Listen for doubt.** Haiku said its CommonMark parser rested on "weak evidence". The router ignored that.
-5. **Skip pointless climbing.** A busy server is not the model's fault, but the router still moves up.
 
 ## Mistakes in our own testing
 

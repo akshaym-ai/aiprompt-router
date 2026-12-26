@@ -7,7 +7,7 @@ because each model has its own prompt cache and the whole conversation has to
 be written again for the new one.
 
 Four strategies choose the model for a new prompt:
-  learned      cheapest model whose estimated success is close to the best (learner.py)
+  learned      lowest total of price, waiting and the risk of a wrong answer, from past work (learner.py)
   build_review size up the task; complex ones are built by a cheaper model and
                reviewed by the strongest, in a subagent with a small, fresh context
   start_cheap  begin on the cheapest model and move up on evidence of trouble

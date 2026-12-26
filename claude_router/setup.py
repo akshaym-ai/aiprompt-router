@@ -2,12 +2,25 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
+from dataclasses import replace
 
 import httpx
 
 from .config import EXAMPLE_TOML, HOME_CONFIG, Config
+
+
+LIGHT_JUDGE = "qwen3:4b"  # needs 3 GB of memory instead of 10, but notices less risky work
+ENOUGH_MEMORY_GB = 32
+
+
+def memory_gb() -> float | None:
+    try:
+        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30
+    except (AttributeError, ValueError, OSError):  # Windows
+        return None
 
 
 def installed_models(cfg: Config) -> list[str] | None:
@@ -36,8 +49,19 @@ def ollama_problem(cfg: Config) -> str | None:
     return None
 
 
-def run_setup(cfg: Config, *, check_only: bool, assume_yes: bool) -> int:
+def run_setup(cfg: Config, *, check_only: bool, assume_yes: bool, light: bool = False, has_config: bool = False) -> int:
     ok = True
+
+    if light and has_config:
+        print(f'You already have a config: {Config.find() or "the file you named"}\n'
+              f'Set model = "{LIGHT_JUDGE}" under [ollama] there, then run `claude-router setup`.')
+        return 1
+    if not has_config and not check_only and cfg.ollama_model == Config.ollama_model:
+        memory = memory_gb()
+        if light or (memory and memory < ENOUGH_MEMORY_GB):
+            cfg = replace(cfg, ollama_model=LIGHT_JUDGE)
+            why = "" if light else f"This machine has {memory:.0f} GB of memory. "
+            print(f"{why}Using the smaller judge, {LIGHT_JUDGE}. It notices less risky work than {Config.ollama_model}.")
 
     def report(good: bool, text: str) -> None:
         nonlocal ok
@@ -63,7 +87,7 @@ def run_setup(cfg: Config, *, check_only: bool, assume_yes: bool) -> int:
     path = HOME_CONFIG.expanduser()
     if not path.exists() and not check_only:
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(EXAMPLE_TOML)
+        path.write_text(EXAMPLE_TOML.replace(f'model = "{Config.ollama_model}"', f'model = "{cfg.ollama_model}"'))
         print(f"ok    wrote {path}")
     else:
         found = Config.find()

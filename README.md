@@ -13,7 +13,7 @@ flowchart LR
 ```
 
 > **Status: experimental.** It clearly beats always using Opus. On our own tasks it did not beat
-> always using Sonnet. See [what we learned](docs/findings.md).
+> always using Sonnet. See [where it stands](docs/roadmap.md).
 
 - **No rules to write.** It learns from passed tests, failures and complaints, on its own.
 - **Local decisions.** No online model judges your prompts, and nothing it stores holds prompt
@@ -46,6 +46,8 @@ Costs are estimated from list prices. Tasks ran one to four times, so small diff
 
 | Page | What is in it |
 |---|---|
+| [Where it stands, and what is next](docs/roadmap.md) | What is proven, what is not, and what to improve |
+| [Design choices](docs/design.md) | What we considered for each part, what we chose and why |
 | [What we learned](docs/findings.md) | Five designs, what failed and why, the simulation, limits |
 | [The benchmark](docs/benchmarks.md) | All 32 problems and how each model did |
 | [Local models](docs/judges.md) | 16 models compared as the judge: accuracy, speed, memory |
@@ -56,21 +58,20 @@ Costs are estimated from list prices. Tasks ran one to four times, so small diff
 You need Python 3.11 or newer, [Claude Code](https://code.claude.com/docs/en/setup)
 and [Ollama](https://ollama.com/download) (running).
 
+You also need [pipx](https://pipx.pypa.io/stable/installation/), which makes `ccr` work in every terminal.
+
 ```bash
 git clone https://github.com/akshaym-ai/aiprompt-router.git
-cd aiprompt-router
-python3 -m venv .venv && source .venv/bin/activate
-pip install -e .
-claude-router setup     # downloads two local models (about 10 GB) and writes the config
+pipx install ./aiprompt-router
+claude-router setup     # downloads two local models and writes the config
 ```
 
-**Less than 32 GB of memory?** Use a judge that needs 3 GB instead of 10. Before `setup`:
+`setup` picks a judge that fits your machine:
 
-```bash
-export CLAUDE_ROUTER_CLASSIFIER=qwen3:4b
-```
-
-To keep that choice, set `model = "qwen3:4b"` under `[ollama]` in the config.
+| Your memory | Judge | It needs | Risky prompts found |
+|---|---|---:|---:|
+| 32 GB or more | `gemma4:e4b` | about 10 GB | 18 of 18 |
+| Less, or `setup --light` | `qwen3:4b` | about 3 GB | 7 of 18 |
 
 Then, in any project:
 
@@ -79,18 +80,24 @@ ccr                     # Claude Code through the router
 ccr -p "fix the typo"   # every claude flag works
 ```
 
-To use `ccr` in every terminal without activating the venv, run this from the repo
-folder (for zsh):
-
-```bash
-echo "alias ccr=\"$PWD/.venv/bin/ccr\"" >> ~/.zshrc
-```
-
 `ccr` starts a private router on a free port and stops it when you exit. Your
 normal `claude` command is unchanged. In a session, `/model` shows **Router
 (auto)**; pick a specific model there to bypass routing.
 
 If something is off, run `claude-router doctor`.
+
+<details>
+<summary>Update or remove it</summary>
+
+```bash
+git -C aiprompt-router pull && pipx install --force ./aiprompt-router    # update
+
+pipx uninstall claude-router                                             # remove
+ollama rm gemma4:e4b embeddinggemma                                      # its models
+rm -r ~/.claude-router                                                   # its config, log and memory
+```
+
+</details>
 
 ## How it picks a model
 
@@ -219,13 +226,16 @@ skips the router.
   first prompt after `--resume` starts fresh.
 - If an answer is wrong and nobody notices, the router learns that it was right.
 - What it learns stays on one machine. It is not shared across a team yet.
+- We have only used it on a Mac. Linux and Windows are untested.
 - API key mode has unit tests but has not been tried against the live API.
 - Anthropic does not endorse or audit third-party gateways. Check its terms before
   offering this to others with subscription logins.
+- There is no licence yet, so others have no clear right to reuse the code.
 
 ## Development
 
 ```bash
+python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]" && pytest     # no network or API key needed
 ```
 
@@ -238,4 +248,4 @@ pip install -e ".[dev]" && pytest     # no network or API key needed
 | `proxy.py` | Forwards requests and streams replies |
 | `launcher.py` | The `ccr` command |
 
-**Next:** [a pilot on real work](docs/findings.md#what-is-next).
+**Want to help?** See [what to improve, in order](docs/roadmap.md#what-to-improve-in-order).
