@@ -145,7 +145,8 @@ about 0.1 s.
 
 **Why not one model?** We tried the memory finder alone as the judge. It got only 60 to 74 of 108 sizes right, against
 98 for Gemma. It is also small: about 0.7 GB, next to 9.4 GB for the judge. We have not yet measured how much it adds to the
-results. [How we picked them](docs/judges.md).
+results. [How they work together](docs/complexity.md#how-they-work-together), and
+[how we picked them](docs/judges.md).
 
 ## What it stores, and why
 

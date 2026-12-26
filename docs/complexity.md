@@ -12,21 +12,102 @@ There are four ways to pick a model for a new prompt. Set one in
 
 How each one did is in [what we learned](findings.md).
 
+Only `learned` uses both local models. The other three use just the judge.
+
 ## learned
 
-You do not write rules. For each new prompt the router:
+You do not write rules. Two small local models describe your prompt, and the router uses their answers and your past
+results to pick a Claude model.
 
-1. **Sorts it** with a local model: small, normal or complex, and risky or not.
-2. **Finds similar past work** with a local embedding model.
-3. **Estimates each model** from that history: chance of getting it right, price and time.
-4. **Adds it up** and picks the lowest total:
+### What the two local models do
+
+**Neither one picks the Claude model, and neither does your work.** They only describe the prompt.
+
+| | The judge | The memory finder |
+|---|---|---|
+| **Model** | `gemma4:e4b` | `embeddinggemma` |
+| **Question it answers** | What kind of work is this? | What is this work about? |
+| **It reads** | The text you typed | The same text |
+| **It returns** | Three labels: kind, size, risky | 128 numbers that describe the topic |
+| **Used for** | Whether to choose again, how much a mistake would cost, whether Opus should review | Finding similar past tasks |
+| **It runs** | On every prompt you type | Only when the router has to choose a model for new work |
+| **Time** | About 0.1 s | About 0.01 s |
+
+Neither sees your files, Claude's answers or the earlier chat. If you paste something very long, the judge gets the start and the
+end, and the memory finder gets the start (6,000 characters each).
+
+### How they work together
+
+They never talk to each other. Each one gets your prompt and answers the router, which puts the two answers together:
+
+```mermaid
+flowchart TD
+    P["Your prompt"] --> J["1. Judge<br/>gemma4:e4b"]
+    J -->|"carry on"| K["Keep the current model"]
+    J -->|"complaint"| U["Move up one model,<br/>and remember the failure"]
+    J -->|"new work:<br/>size and risk"| R["4. Router adds up<br/>the cost of each model"]
+    J -->|"new work"| E["2. Memory finder<br/>embeddinggemma"]
+    E -->|"128 numbers"| M["3. Similar past tasks<br/>learning.db"]
+    M -->|"what worked, price, time"| R
+    R -->|"lowest total"| C["Haiku, Sonnet or Opus"]
+    C -.->|"did it work?"| M
+```
+
+1. **The judge labels the prompt.** If you said "go ahead", or that something is wrong, the router already knows what to do and the
+   memory finder is not needed.
+2. **For new work, the memory finder turns the prompt into 128 numbers.** Prompts about similar things get similar numbers.
+3. **The router compares those numbers with past tasks**, and sees which models did well on the closest ones. This is plain
+   maths, not a third model.
+4. **The router adds up the likely cost of each model** and picks the lowest.
+
+This happens once per prompt. The steps that follow, such as reading files and running tests, stay on the same model.
+
+### An example
+
+Real answers from both models:
+
+| You type | The judge says | Closeness to "add refunds to the payment service" |
+|---|---|---:|
+| add refunds to the payment service | new, normal, risky | |
+| fix the bug where customers are charged twice | complaint, normal, risky | 0.68 |
+| fix the typo in the readme title | new, small, not risky | 0.46 |
+| change the button colour to blue | new, small, not risky | 0.37 |
+
+- **The judge alone** sees that refunds are risky, but not that they have anything to do with being charged twice.
+- **The memory finder alone** sees that those two are related, but not that either is risky.
+- **Together:** "this is risky, and here is how each model did on similar work".
+
+The second row also shows a mistake. A bug report can sound like a complaint. In the middle of a chat that moves you up one model;
+as the first message it is treated as new work.
+
+### How the router picks
+
+For each model it adds up:
 
 > price + minutes × `minute_value` + chance of a wrong answer × `failure_cost`
 
-It also counts the cost of switching models in a long chat, because the new model has to load
-the whole conversation.
+For a normal, not risky task with no history yet, that gives:
 
-**What it learns from.** Nobody has to give feedback, but it helps:
+| Model | Price | Waiting | Chance of a wrong answer | Total |
+|---|---:|---:|---:|---:|
+| Haiku | $0.02 | $0.22 | 15% × $5 = $0.75 | $0.98 |
+| **Sonnet** | $0.13 | $0.08 | 4% × $5 = $0.20 | **$0.41** |
+| Opus | $0.30 | $0.09 | 3% × $5 = $0.15 | $0.54 |
+
+The judge's size and risk set the starting numbers and what a mistake costs. The memory finder brings in similar past work, which
+changes the chance, price and time. In a long chat, the router also adds the cost of loading the whole conversation on
+another model.
+
+### If one of them is not working
+
+| Not working | What happens |
+|---|---|
+| The judge | Keeps the current model, or uses Sonnet in a new chat |
+| The memory finder | Still chooses, but learns by size only, not by topic |
+
+### What it learns from
+
+Nobody has to give feedback, but it helps:
 
 | What happens | What it concludes |
 |---|---|
@@ -34,6 +115,8 @@ the whole conversation.
 | You moved on without complaining | Probably worked |
 | It finished with failing tests | Probably did not work |
 | You say it is wrong, or commands keep failing | Did not work. It also moves up one model right away. |
+
+### Settings and limits
 
 **When you start**, it knows only our benchmark averages: small work goes to Haiku, and most
 other work to Sonnet. Opus comes in when Sonnet fails at that kind of work, for some risky work,
