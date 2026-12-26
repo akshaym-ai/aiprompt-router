@@ -12,7 +12,8 @@ starts from evidence.
 3. **Sonnet 5.6 was the safest good value.** It solved all 18 for $2.92, about a
    third of the cost of Opus.
 4. **The new router is cheap but unproven.** It cost $0.73, but stayed on Haiku the
-   whole time. So far it is "always Haiku" with a safety net that has never been used.
+   whole time. Moving up works in staged sessions, but we have not shown that it
+   improves results.
 
 | Setup | Solved | Cost |
 |---|---:|---:|
@@ -64,7 +65,26 @@ wrote that it could not check the official examples and that passing its own tes
 - **Well-known problems.** Many have published solutions the models may have learned.
 - **No reliable timings.** The laptop overheated during the runs. In the parts that
   were not affected, Haiku was often slower than Sonnet on hard tasks.
-- **Moving up is tested only by unit tests**, never in a real session.
+- **Whether moving up helps.** The switching works, as shown below, but no benchmark
+  task triggered it.
+
+## Does it really climb to Opus?
+
+Yes, when pushed. We staged three real Claude Code sessions
+(`python benchmarks/move_up.py`), one run each:
+
+| Session | Models used | Cost |
+|---|---|---:|
+| Two complaints in a row | Haiku → Sonnet → Opus, then Haiku for the next new task | $0.22 |
+| A command that fails eight times | Haiku → Sonnet → Opus | $0.26 |
+| Password hashing, then a complaint | Sonnet → Opus | $0.29 |
+
+They also showed two ways it wastes money:
+
+- **It believes every complaint.** Ours were made up, and the code was already right.
+  It still moved up.
+- **It cannot tell whose fault a failure is.** The failing command was a "busy
+  server", which no model can fix. It still climbed to Opus.
 
 ## Ideas for the redesign
 
@@ -76,7 +96,9 @@ wrote that it could not check the official examples and that passing its own tes
 3. **Question whether we need Llama.** The router's biggest win came from its default,
    not from classification. A few rules might replace a 5 GB download.
 4. **Decide what Opus is for.** Nothing here needed it. We need tasks that do.
-5. **Test real work.** Multi-file projects, vague requests and long sessions, several
+5. **Move up only when a better model could help.** A busy server or a missing tool is
+   not a reason.
+6. **Test real work.** Multi-file projects, vague requests and long sessions, several
    runs each, and always include Haiku and Sonnet alone. A router has to beat those.
 
 ## Mistakes in our own testing

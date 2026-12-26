@@ -1,0 +1,31 @@
+
+== complaints: $0.224, 0 failed requests
+  claude-haiku-5-5     starting cheap
+  claude-haiku-5-5     same prompt: keeping model
+  claude-sonnet-5-6    you said it went wrong: moving up
+  claude-sonnet-5-6    same prompt: keeping model
+  claude-opus-5-6      you said it went wrong: moving up
+  claude-opus-5-6      follow-up: keeping current model
+  claude-opus-5-6      same prompt: keeping model
+  claude-haiku-5-5     starting cheap; moving down saves about $0.119 over 10 requests
+  > `total()` in `cart.py` now treats `discount` as a percentage, so `10` means 10% off instead of subtracting 10 from the total.  ```python def total(prices, discount):     """Return the cart total after
+  > The percentage math checks out when run, so I haven't changed anything further. I need an example of the wrong total.  | Prices | `discount` | Result | |---|---|---| | `[50, 50]` | `10` | `90.0` | | `
+  > I can't find the fault from here: `total()` correctly takes 10% off when `discount` is `10`, and nothing in this folder calls it, so I can't see how you're using it. I don't want to guess at another c
+  > `total()` in `cart.py` now takes the discount as a fraction, so pass `0.1` for 10% off:  ```python return sum(prices) * (1 - discount) ```  I ran it to check:  | Prices | `discount` | Result | |---|--
+  > It computes a cart total by summing the item prices and subtracting a discount, which is now a fraction (for example `0.1` for 10% off).
+
+== failing commands: $0.263, 0 failed requests
+  claude-haiku-5-5     starting cheap
+  claude-haiku-5-5     same prompt: keeping model
+  claude-sonnet-5-6    3 commands failed in a row: moving up
+  claude-sonnet-5-6    same prompt: keeping model
+  claude-opus-5-6      3 commands failed in a row: moving up
+  claude-opus-5-6      same prompt: keeping model
+  > `sync.py` printed `synced` on the 9th try. The first eight attempts all failed with `error: server busy, try again`. I ran each one as a separate plain call and didn't open or edit any files.
+
+== risky start: $0.287, 0 failed requests
+  claude-sonnet-5-6    risky work: starting careful
+  claude-sonnet-5-6    same prompt: keeping model
+  claude-opus-5-6      you said it went wrong: moving up
+  > I added `hash_password(password)` to a new `auth.py`. It uses `hashlib.scrypt` with a random 16-byte salt, and I ran it once: hashing the same password twice gave different results.  It returns a sing
+  > It already does both. These are the relevant lines in `auth.py`:  ```python salt = secrets.token_bytes(16)   # new random salt on every call key = hashlib.scrypt(password.encode("utf-8"), salt=salt, n

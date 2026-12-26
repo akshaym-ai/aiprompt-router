@@ -14,8 +14,8 @@ flowchart LR
 ```
 
 > **Status: experimental.** The first design failed its own benchmark, and this is the
-> second. It is cheap, but its safety net has not been proven on real work yet. See
-> [what we learned](docs/findings.md).
+> second. It is cheap, but moving up has only been tested in staged sessions, not
+> on real work. See [what we learned](docs/findings.md).
 
 - **Same Claude Code.** Your tools, settings, permissions and login still work.
 - **Local decisions.** Prompts are sorted on your machine, and the log holds no
@@ -39,7 +39,8 @@ tests:
 
 - **Starting cheap works.** It cost 92% less than always using Opus and missed one task.
 - **On these tasks the router was the same as always Haiku.** It never needed to move
-  up, so the small cost difference between them is chance.
+  up, so the small cost difference between them is chance. In
+  [staged sessions](docs/findings.md#does-it-really-climb-to-opus) it did climb to Opus.
 - **It can miss quiet mistakes.** On the task it failed, 6 of 652 examples were wrong
   and nothing visibly broke, so it stayed on Haiku.
 - **If a wrong answer is expensive, start on Sonnet.** It solved everything for a third
