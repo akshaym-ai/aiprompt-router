@@ -1,0 +1,1 @@
+write evaluate(expr) in solution.py for arithmetic strings with + - * / ** and parentheses, numbers like 3, 2.5 or .5, unary minus and plus, and any whitespace. follow python's precedence exactly, including -2**2 == -4, 2**-1 == 0.5 and 2**3**2 == 512. raise ValueError for invalid input. no eval, exec, ast or compile

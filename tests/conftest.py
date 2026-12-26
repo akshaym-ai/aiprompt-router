@@ -18,5 +18,6 @@ def cfg(tmp_path):
         ollama_base_url="http://ollama.test",
         models={"haiku": "claude-haiku-5-5", "sonnet": "claude-sonnet-5-6",
                 "opus": "claude-opus-5-6", "fable": "off"},
+        strategy="score",
         decisions_path=str(tmp_path / "decisions.jsonl"),
     )

@@ -34,3 +34,10 @@ def test_presets_do_what_the_guide_says():
     assert picks("**Lowest cost.**") == ["haiku", "sonnet", "sonnet", "sonnet", "sonnet"]
     assert picks("**No Haiku.**") == ["sonnet", "sonnet", "sonnet", "opus", "opus"]
     assert picks("**Use Fable") == ["haiku", "sonnet", "sonnet", "opus", "fable"]
+    assert picks("**Safer.**") == ["sonnet"] * 5
+
+
+def test_links_between_docs_exist():
+    for page in (ROOT / "README.md", *(ROOT / "docs").glob("*.md")):
+        for link in re.findall(r"\]\((?!http|#)([^)#]+)", page.read_text()):
+            assert (page.parent / link).exists(), f"{page.name} -> {link}"

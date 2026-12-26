@@ -2,13 +2,15 @@
 
     python benchmarks/classifier.py
 
-Uses your own config, so rerun it after changing cutoffs or the classifier model.
+Tests the "score" strategy, whichever one you use. It reads your own config, so
+rerun it after changing cutoffs or the classifier model.
 """
 
 import asyncio
 import json
 import statistics
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 
 from claude_router.classifier import classify
@@ -18,7 +20,7 @@ WANT = {"easy": "haiku", "medium": "sonnet", "hard": "opus", "follow_up": "keep"
 
 
 async def main() -> None:
-    cfg = Config.load()
+    cfg = replace(Config.load(), strategy="score")
     prompts = json.loads((Path(__file__).parent / "prompts.json").read_text())
     await classify("warm up", cfg)
     table, scores, times, misses = {}, {}, [], []

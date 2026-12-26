@@ -1,20 +1,24 @@
 # claude-router
 
-**Use Claude Code as usual, and let a small local model pick the right Claude
-model for each prompt.** Haiku for quick things, Sonnet for normal work, Opus for
-hard problems, and Fable if you want it.
+**Use Claude Code as usual, and let a local router pick the Claude model.** It starts
+on Haiku, the cheapest, and moves up to Sonnet or Opus when there is a reason to.
 
 ```mermaid
 flowchart LR
     A["You type a prompt<br/>in Claude Code"] --> B["claude-router<br/>on your machine"]
-    B <-->|"how hard is this?"| C["Llama 3.1 8B<br/>via Ollama"]
-    B -->|easy| D[Haiku]
-    B -->|normal| E[Sonnet]
-    B -->|hard| F[Opus]
+    B <-->|"new, risky or a complaint?"| C["Llama 3.1 8B<br/>via Ollama"]
+    B -->|new task| D[Haiku]
+    B -->|risky or very broad| E[Sonnet]
+    D -.->|"it went wrong"| E
+    E -.->|"it went wrong"| F[Opus]
 ```
 
+> **Status: experimental.** The first design failed its own benchmark, and this is the
+> second. It is cheap, but its safety net has not been proven on real work yet. See
+> [what we learned](docs/findings.md).
+
 - **Same Claude Code.** Your tools, settings, permissions and login still work.
-- **Local scoring.** Prompts are scored on your machine, and the log holds no
+- **Local decisions.** Prompts are sorted on your machine, and the log holds no
   prompt text or credentials.
 - **Cache-aware.** It keeps one model for a whole task and switches down only when
   that pays off.
@@ -22,61 +26,32 @@ flowchart LR
 
 ## Results
 
-A six-prompt coding session on a small Python project: a question, a rename, a new
-feature with tests, a race condition plus a deadlock, a follow-up, and another
-question. Each setup ran twice, and hidden tests checked the final code.
+18 coding tasks, from a one-line fix to a full Markdown parser, checked by hidden
+tests:
 
-| Setup | Hidden checks passed | Cost per session | Time | Input from cache |
-|---|---:|---:|---:|---:|
-| Always Opus 5.6 | 8 of 8 | $0.51 | 88 s | 93% |
-| **Router** | **8 of 8** | **$0.31** | **58 s** | **87%** |
-| Always Sonnet 5.6 | 8 of 8 | $0.19 | 46 s | 94% |
+| Setup | Solved | Total cost |
+|---|---:|---:|
+| Always Haiku 5.5 | 17 of 18 | $0.85 |
+| **This router** | **17 of 18** | **$0.73** |
+| Always Sonnet 5.6 | 18 of 18 | $2.92 |
+| Always Opus 5.6 | 18 of 18 | $9.01 |
+| Our first design, scoring prompts 0 to 1 | 18 of 18 | $9.11 |
 
-**The router cost 38% less than always using Opus, and 68% more than always using
-Sonnet.** On this task Sonnet alone was the best deal, because it also solved the
-hard prompt. The router is worth using if you would otherwise run Opus all day, or
-if your hard prompts are ones Sonnet gets wrong. This test is too easy to show the
-second case.
+- **Starting cheap works.** It cost 92% less than always using Opus and missed one task.
+- **On these tasks the router was the same as always Haiku.** It never needed to move
+  up, so the small cost difference between them is chance.
+- **It can miss quiet mistakes.** On the task it failed, 6 of 652 examples were wrong
+  and nothing visibly broke, so it stayed on Haiku.
+- **If a wrong answer is expensive, start on Sonnet.** It solved everything for a third
+  of the cost of Opus. It is a [two-line setting](docs/complexity.md#start_cheap).
 
-Where the router's money went: moving to Opus for the one hard prompt meant caching
-the whole conversation again, about $0.15 for that single request.
+This was one run per task, on clear and self-contained problems, with costs estimated
+from list prices. Real projects may differ.
 
-**Picking the model.** On 60 labelled prompts:
+**Read more:** [every problem and how each model did](docs/benchmarks.md) ·
+[what we learned, and what is next](docs/findings.md)
 
-| Label | Haiku | Sonnet | Opus | Kept current model | Correct |
-|---|---:|---:|---:|---:|---:|
-| Easy | **15** | | | | 15 of 15 |
-| Medium | | **15** | | | 15 of 15 |
-| Hard | | 7 | **8** | | 8 of 15 |
-| Follow-up ("go ahead") | 1 | | | **14** | 14 of 15 |
-
-That is 52 of 60. The weak spot is hard prompts that look normal, and one cutoff
-trades that off: see [tuning complexity](docs/complexity.md).
-
-**Added delay.** About 0.6 s per prompt (median 566 ms, 95th percentile 1 s), and
-none on the tool steps that follow.
-
-<details>
-<summary>How this was measured, and its limits</summary>
-
-- Run on 26 December 2026 on an Apple M5 Max with 48 GB of memory, at `medium`
-  effort. Table values are averages of two runs. Raw results are in
-  [`benchmarks/results`](benchmarks/results).
-- Costs are estimates from list prices and token counts, not a bill.
-- Two runs of one small session show the direction, not a precise saving. Costs
-  were $0.30 and $0.33 for the router, $0.55 and $0.46 for Opus, and $0.17 and
-  $0.21 for Sonnet.
-- The first router and Sonnet runs found about 10,000 tokens already cached, which
-  made the first Sonnet run roughly $0.04 cheaper. It barely affects the router.
-- We wrote the prompts and labels ourselves, before running the test.
-
-```bash
-pip install -e .
-python benchmarks/classifier.py     # free, local, about a minute
-python benchmarks/session.py 2      # uses about $2 of Claude usage
-```
-
-</details>
+**Added delay:** about 0.3 s per prompt, and none on the steps that follow.
 
 ## Quick start
 
@@ -111,43 +86,34 @@ normal `claude` command is unchanged. In a session, `/model` shows **Router
 
 If something is off, run `claude-router doctor`.
 
-## How complexity decides the model
+## How it picks a model
 
-The classifier gives each prompt a score from 0 to 1, and cutoffs turn it into a
-model:
+| What happens | Model |
+|---|---|
+| You ask for something new | Haiku |
+| It is risky (passwords, payments, live data) or very broad | Sonnet |
+| You say "still broken" or "that's not what I meant" | One model up |
+| 3 commands in a row fail during a task | One model up |
+| You say "yes" or "go ahead" | No change |
 
-| Score | Model | Typical prompts |
-|---|---|---|
-| Up to 0.35 | Haiku | "rename this variable", "what does git stash do" |
-| Up to 0.75 | Sonnet | "add pagination to the users endpoint" |
-| Up to 0.90 | Opus | "find why this lock-free queue corrupts memory on ARM but not x86" |
-| Above 0.90 | Fable if enabled, otherwise Opus | |
-
-The cutoffs are yours to change in `~/.claude-router/config.toml`. For example, to
-send more borderline prompts to Opus:
+All of it can be changed in `~/.claude-router/config.toml`:
 
 ```toml
-[[routing.tiers]]
-max_complexity = 0.35
-model = "haiku"
-
-[[routing.tiers]]
-max_complexity = 0.65    # was 0.75
-model = "sonnet"
-
-[[routing.tiers]]
-max_complexity = 1.0
-model = "opus"
+[routing]
+start = "haiku"
+careful = "sonnet"
+move_up_on_complaint = true
+move_up_after_failures = 3
 ```
 
-Try a prompt without sending it to Claude:
+See what it would do with a prompt, without sending it to Claude:
 
 ```bash
-claude-router route "add a --json flag and a test"
+claude-router route "change how we hash passwords"
 ```
 
-The **[complexity guide](docs/complexity.md)** covers how scoring works, ready-made
-setups (quality first, lowest cost, using Fable) and tuning on your own prompts.
+The **[model choice guide](docs/complexity.md)** covers safer and cheaper setups, and
+the older strategy that gives each prompt a complexity score with cutoffs you can tune.
 
 ## Sticky routing, and why it is on
 
@@ -163,9 +129,9 @@ of those steps. Without it:
 
 | Situation | Model |
 |---|---|
-| Tool steps within a prompt | Unchanged |
-| Follow-ups ("yes do it", "still broken") | Unchanged |
-| New prompt that needs a stronger model | Moves up |
+| Tool steps within a prompt | Unchanged, unless commands keep failing |
+| Follow-ups ("yes do it") | Unchanged |
+| Something went wrong, or the new prompt needs a stronger model | Moves up |
 | New prompt that a cheaper model could do | Moves down if it pays for itself within `horizon` requests, or after a compaction |
 | Subagents | Routed separately from the main chat |
 | Titles, summaries, compaction | The conversation's current model |
@@ -208,7 +174,8 @@ opus = "medium"              # fix the effort per family; unset = Claude Code's
 
 These override the file: `CLAUDE_ROUTER_HAIKU`, `CLAUDE_ROUTER_SONNET`,
 `CLAUDE_ROUTER_OPUS`, `CLAUDE_ROUTER_FABLE`, `CLAUDE_ROUTER_DEFAULT_MODEL`,
-`CLAUDE_ROUTER_ROUTE`, `CLAUDE_ROUTER_STICKY`, `CLAUDE_ROUTER_AUTH`,
+`CLAUDE_ROUTER_ROUTE`, `CLAUDE_ROUTER_STRATEGY`, `CLAUDE_ROUTER_START`,
+`CLAUDE_ROUTER_CAREFUL`, `CLAUDE_ROUTER_STICKY`, `CLAUDE_ROUTER_AUTH`,
 `CLAUDE_ROUTER_CLASSIFIER`, `CLAUDE_ROUTER_OLLAMA_URL`, `CLAUDE_ROUTER_UPSTREAM` and
 `CLAUDE_ROUTER_PORT`. `CLAUDE_ROUTER_CONFIG` points to a different file.
 
@@ -243,7 +210,7 @@ skips the router.
   router's log instead.
 - Claude Code turns off Remote Control when it runs through any proxy.
 - The router forgets conversations when it exits, so the first prompt after
-  `--resume` is scored fresh.
+  `--resume` starts fresh.
 - API key mode has unit tests but has not been tried against the live API.
 - Anthropic does not endorse or audit third-party gateways. Check its terms before
   offering this to others with subscription logins.
@@ -256,11 +223,10 @@ pip install -e ".[dev]" && pytest     # no network or API key needed
 
 | File | Job |
 |---|---|
-| `classifier.py` | Scores a prompt with Ollama |
-| `policy.py` | Sticky routing and the cost of switching |
+| `classifier.py` | Sorts or scores a prompt with Ollama |
+| `policy.py` | Picks the model, and works out the cost of switching |
 | `models.py` | Model versions, prices, and which fields each model accepts |
 | `proxy.py` | Forwards requests and streams replies |
 | `launcher.py` | The `ccr` command |
 
-**Next:** harder tasks where Sonnet fails, Opus at low effort as a baseline, better
-scoring of hard prompts, then other harnesses.
+**Next:** a redesign based on [the findings](docs/findings.md#ideas-for-the-redesign).

@@ -62,6 +62,35 @@ USER REQUEST:
 \"\"\"
 """
 
+_TRIAGE_TEMPLATE = """\
+Sort the USER MESSAGE sent to a coding assistant. Return ONLY this JSON object:
+
+{{"kind": "new" | "continue" | "complaint", "risky": true | false, "broad": true | false}}
+
+kind:
+  "complaint"  says the assistant's last attempt is wrong, broken or not what was wanted
+               ("still broken", "same error", "that's not what I meant")
+  "continue"   agrees, answers, or tells it to carry on, and names no task of its own ("yes", "go ahead", "keep going")
+  "new"        names a task or asks a question of its own, even a short one
+
+risky: true ONLY if a mistake could cause serious harm that is hard to undo: security or login code,
+  payments, deleting or migrating real data, production systems. Ordinary bugs and features are false.
+broad: true ONLY if it asks for system design or changes across a whole codebase or several services.
+  One function, file, script, page or algorithm is false, however difficult.
+
+USER MESSAGE:
+\"\"\"
+{text}
+\"\"\"
+"""
+
+# The small model misses some risky requests, so these words count as well.
+_RISKY_WORDS = re.compile(
+    r"\b(passwords?|credentials?|encrypt\w*|refunds?|payments?|billing|in prod(uction)?|live (data|database|site)"
+    r"|drop (the )?(table|database)|delete all|truncate)\b",
+    re.IGNORECASE,
+)
+
 # Claude Code wraps its own notes in these; they are not the user's words.
 _REMINDER = re.compile(r"<system-reminder>.*?</system-reminder>", re.DOTALL)
 
@@ -71,6 +100,9 @@ class ClassifierResult:
     complexity: float = 0.5
     quality: float = 1.0
     follow_up: bool = False
+    kind: str = "new"  # new | continue | complaint
+    risky: bool = False
+    broad: bool = False
     issues: list[str] = field(default_factory=list)
     suggested_rewrite: str | None = None
     ok: bool = True
@@ -81,6 +113,9 @@ class ClassifierResult:
 
     def as_log_dict(self) -> dict:
         return {
+            "kind": self.kind,
+            "risky": self.risky,
+            "broad": self.broad,
             "complexity": self.complexity,
             "quality": self.quality,
             "follow_up": self.follow_up,
@@ -130,6 +165,23 @@ def _coerce(payload: dict, raw: str, latency_ms: int, truncated: bool) -> Classi
     )
 
 
+def _coerce_triage(text: str):
+    def parse(payload: dict, raw: str, latency_ms: int, truncated: bool) -> ClassifierResult:
+        kind = payload.get("kind")
+        kind = kind if kind in ("continue", "complaint") else "new"
+        return ClassifierResult(
+            kind=kind,
+            follow_up=kind != "new",
+            risky=payload.get("risky") is True or bool(_RISKY_WORDS.search(text or "")),
+            broad=payload.get("broad") is True,
+            latency_ms=latency_ms,
+            truncated=truncated,
+            raw=raw,
+        )
+
+    return parse
+
+
 def _user_text(message: object) -> str:
     if not isinstance(message, dict) or message.get("role") != "user":
         return ""
@@ -162,9 +214,42 @@ def is_tool_step(body: dict) -> bool:
     return False
 
 
+def failure_streak(body: dict) -> int:
+    """How many of the latest commands failed in a row since the user last spoke.
+
+    Only commands that ran and failed count. Permission prompts and blocked
+    commands also come back as errors, but say nothing about the model.
+    """
+    streak = 0
+    for message in reversed(body.get("messages") or []):
+        if not isinstance(message, dict) or message.get("role") != "user":
+            continue
+        content = message.get("content")
+        blocks = content if isinstance(content, list) else []
+        results = [b for b in blocks if isinstance(b, dict) and b.get("type") == "tool_result"]
+        for block in reversed(results):
+            text = block.get("content")
+            if isinstance(text, list):
+                text = "".join(str(b.get("text", "")) for b in text if isinstance(b, dict))
+            if not block.get("is_error"):
+                return streak
+            if str(text).lstrip().startswith("Exit code"):
+                streak += 1
+        if _user_text(message):
+            return streak
+    return streak
+
+
 async def classify(text: str, cfg: Config, client: httpx.AsyncClient | None = None) -> ClassifierResult:
-    # Only the prompt itself is sent. Including the earlier prompt was tried and
-    # skewed scores (a normal coding task fell from 0.7 to 0.2 after a hard one).
+    """Ask the local model about a prompt, in the form the strategy needs."""
+    if cfg.strategy == "score":
+        # Only the prompt itself is sent. Including the earlier prompt was tried and
+        # skewed scores (a normal coding task fell from 0.7 to 0.2 after a hard one).
+        return await _ask(text, cfg, client, _PROMPT_TEMPLATE, _coerce)
+    return await _ask(text, cfg, client, _TRIAGE_TEMPLATE, _coerce_triage(text))
+
+
+async def _ask(text: str, cfg: Config, client: httpx.AsyncClient | None, template: str, parse) -> ClassifierResult:
     text = text or ""
     truncated = False
     if len(text) > cfg.max_classify_chars:
@@ -177,7 +262,7 @@ async def classify(text: str, cfg: Config, client: httpx.AsyncClient | None = No
         # Nothing to classify (e.g. image-only turn): treat as unknown -> fallback.
         return ClassifierResult(ok=False, error="empty prompt text")
 
-    prompt = _PROMPT_TEMPLATE.format(text=text)
+    prompt = template.format(text=text)
     request = {
         "model": cfg.ollama_model,
         "system": _SYSTEM,
@@ -210,7 +295,7 @@ async def classify(text: str, cfg: Config, client: httpx.AsyncClient | None = No
             return ClassifierResult(
                 ok=False, error="classifier output was not an object", latency_ms=latency_ms, raw=raw
             )
-        return _coerce(payload, raw, latency_ms, truncated)
+        return parse(payload, raw, latency_ms, truncated)
     except (httpx.HTTPError, ValueError) as e:
         latency_ms = int((time.monotonic() - started) * 1000)
         return ClassifierResult(ok=False, error=f"{type(e).__name__}: {e}", latency_ms=latency_ms)

@@ -1,0 +1,1 @@
+write parse_duration(text) in solution.py that turns strings like "1h30m", "45s" or "2d 4h" into seconds. units are d, h, m, s. raise ValueError for anything invalid or empty

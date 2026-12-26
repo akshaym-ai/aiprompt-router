@@ -1,0 +1,1 @@
+implement is_planar(n, edges) in solution.py: return True if the simple undirected graph on nodes 0..n-1 can be drawn in the plane with no crossing edges. it must be exact, and handle graphs with 5000 nodes and about 14000 edges in under 5 seconds in pure python. standard library only

@@ -20,6 +20,7 @@ AUTO_MODEL = "claude-router-auto"
 _QUALITY_ACTIONS = ("off", "tag", "suggest", "block")
 _AUTH_MODES = ("auto", "subscription", "api_key")
 _ROUTE_MODES = ("selected", "all")
+_STRATEGIES = ("start_cheap", "score")
 _EFFORTS = ("low", "medium", "high", "xhigh", "max")
 
 
@@ -57,6 +58,13 @@ class Config:
     effort: dict[str, str] = field(default_factory=dict)
 
     route: str = "selected"
+    strategy: str = "start_cheap"
+    # strategy = "start_cheap"
+    start: str = "haiku"
+    careful: str = "sonnet"
+    move_up_on_complaint: bool = True
+    move_up_after_failures: int = 3  # failing commands in a row; 0 = never
+    # strategy = "score"
     tiers: tuple[Tier, ...] = (
         Tier(0.35, "haiku"),
         Tier(0.75, "sonnet"),
@@ -83,6 +91,7 @@ class Config:
         check("routing.prompt_quality_action", self.prompt_quality_action, _QUALITY_ACTIONS)
         check("auth.mode", self.auth_mode, _AUTH_MODES)
         check("routing.route", self.route, _ROUTE_MODES)
+        check("routing.strategy", self.strategy, _STRATEGIES)
         for family, level in self.effort.items():
             check(f"effort.{family}", level, _EFFORTS)
         for family in (*self.models, *self.effort):
@@ -91,6 +100,8 @@ class Config:
             raise ValueError("no usable routing tiers: every tier's model is off")
         if self.resolve(self.default_model) is None:
             raise ValueError(f"routing.default_model {self.default_model!r} is turned off in [models]")
+        for name in ("start", "careful"):
+            check(f"routing.{name}", getattr(self, name), FAMILIES)
 
     def resolve(self, name: str, latest: dict[str, str] | None = None) -> str | None:
         """Family name or id -> model id. None when the family is off."""
@@ -105,6 +116,18 @@ class Config:
 
     def active_tiers(self) -> list[Tier]:
         return [t for t in self.tiers if self.resolve(t.model) is not None]
+
+    def ladder(self, latest: dict[str, str] | None = None) -> list[str]:
+        """Model ids that are turned on, cheapest first."""
+        return [m for m in (self.resolve(f, latest) for f in FAMILIES) if m]
+
+    def at_least(self, family: str, latest: dict[str, str] | None = None) -> str:
+        """The family's model, or the next stronger one that is on, or the strongest."""
+        for f in FAMILIES[FAMILIES.index(family):]:
+            model = self.resolve(f, latest)
+            if model:
+                return model
+        return self.ladder(latest)[-1]
 
     @staticmethod
     def find(path: str | Path | None = None) -> Path | None:
@@ -163,6 +186,13 @@ class Config:
             models={**self.models, **section("models")},
             effort={**self.effort, **section("effort")},
             route=routing.get("route", self.route),
+            strategy=routing.get("strategy", self.strategy),
+            start=routing.get("start", self.start),
+            careful=routing.get("careful", self.careful),
+            move_up_on_complaint=_as_bool(
+                "routing.move_up_on_complaint", routing.get("move_up_on_complaint", self.move_up_on_complaint)
+            ),
+            move_up_after_failures=int(routing.get("move_up_after_failures", self.move_up_after_failures)),
             tiers=tiers,
             default_model=routing.get("default_model", self.default_model),
             prompt_quality_action=routing.get("prompt_quality_action", self.prompt_quality_action),
@@ -192,6 +222,9 @@ ENV_OVERRIDES = {
     "CLAUDE_ROUTER_FABLE": ("models", "fable"),
     "CLAUDE_ROUTER_DEFAULT_MODEL": ("routing", "default_model"),
     "CLAUDE_ROUTER_ROUTE": ("routing", "route"),
+    "CLAUDE_ROUTER_STRATEGY": ("routing", "strategy"),
+    "CLAUDE_ROUTER_START": ("routing", "start"),
+    "CLAUDE_ROUTER_CAREFUL": ("routing", "careful"),
     "CLAUDE_ROUTER_STICKY": ("sticky", "enabled"),
     "CLAUDE_ROUTER_AUTH": ("auth", "mode"),
     "CLAUDE_ROUTER_CLASSIFIER": ("ollama", "model"),
@@ -218,7 +251,7 @@ EXAMPLE_TOML = """\
 haiku  = "latest"
 sonnet = "latest"
 opus   = "latest"
-fable  = "off"      # turn on, then tune the tiers below: see README
+fable  = "off"      # see docs/complexity.md before turning this on
 
 [auth]
 # auto         = whatever Claude Code already uses
@@ -239,6 +272,17 @@ horizon = 10
 # all      = route every request, whatever model it asked for
 route = "selected"
 default_model = "sonnet"            # used when the classifier is unavailable
+
+# start_cheap = begin on `start` and move up when there is a reason to
+# score       = give each prompt a 0-1 complexity score and use the tiers below
+strategy = "start_cheap"
+
+start = "haiku"                     # where a new task begins
+careful = "sonnet"                  # where risky or very broad work begins
+move_up_on_complaint = true         # "still broken" -> next model up
+move_up_after_failures = 3          # failing commands in a row; 0 = never
+
+# Everything below applies only to strategy = "score".
 prompt_quality_action = "off"       # off | tag | suggest | block
 quality_floor = 0.4
 

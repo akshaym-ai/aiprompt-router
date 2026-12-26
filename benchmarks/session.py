@@ -2,7 +2,7 @@
 
 Uses your Claude login or key, so it costs real usage.
 
-    python benchmarks/session.py [repeats] [output dir]
+    python benchmarks/session.py [repeats] [output dir] [modes]
 """
 
 import json
@@ -90,9 +90,10 @@ def run(mode: str, n: int, out: Path) -> dict:
 
 
 if __name__ == "__main__":
+    only = sys.argv[3].split(",") if len(sys.argv) > 3 else list(MODES)
     repeats = int(sys.argv[1]) if len(sys.argv) > 1 else 1
     out = Path(sys.argv[2] if len(sys.argv) > 2 else tempfile.mkdtemp())
-    jobs = [(mode, n) for n in range(repeats) for mode in MODES]
+    jobs = [(mode, n) for n in range(repeats) for mode in only]
     with ThreadPoolExecutor(6) as pool:
         for result in pool.map(lambda job: run(*job, out), jobs):
             print(json.dumps(result), flush=True)

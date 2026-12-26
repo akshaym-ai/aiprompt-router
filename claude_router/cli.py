@@ -47,6 +47,8 @@ def cmd_serve(args: argparse.Namespace) -> int:
     host, port = args.host or cfg.host, args.port or cfg.port
     tiers = ", ".join(f"<= {t.max_complexity}: {cfg.resolve(t.model)}" for t in cfg.active_tiers())
     print(f"claude-router on http://{host}:{port} -> {cfg.upstream_base_url}")
+    if cfg.strategy == "start_cheap":
+        tiers = f"start on {cfg.at_least(cfg.start)}, careful work on {cfg.at_least(cfg.careful)}"
     print(f"classifier {cfg.ollama_model} | sticky {'on' if cfg.sticky else 'off'} | {tiers}")
     uvicorn.run(create_app(cfg), host=host, port=port, log_level=args.log_level)
     return 0

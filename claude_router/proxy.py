@@ -20,10 +20,10 @@ from starlette.responses import JSONResponse, Response, StreamingResponse
 from starlette.routing import Route
 
 from . import decisionlog
-from .classifier import classify, extract_prompt, is_tool_step
+from .classifier import classify, extract_prompt, failure_streak, is_tool_step
 from .config import AUTO_MODEL, Config
 from .models import adapt_body, newest_by_family
-from .policy import Conversation, Conversations, Decision, decide, decide_sticky
+from .policy import Conversation, Conversations, Decision, decide, decide_sticky, move_up_on_failures
 
 _HOP_BY_HOP = {"connection", "keep-alive", "transfer-encoding", "te", "trailer", "upgrade"}
 _DROP_REQUEST_HEADERS = _HOP_BY_HOP | {
@@ -177,6 +177,10 @@ def create_app(cfg: Config | None = None) -> Starlette:
                 conversation.compacted = True
             key = _prompt_key(req, body, prompt)
             if conversation.model and (key == conversation.prompt_key or is_tool_step(body)):
+                stronger = move_up_on_failures(conversation, failure_streak(body), cfg, latest.ids)
+                if stronger:
+                    conversation.model = stronger.model
+                    return stronger, conversation
                 return Decision(
                     model=conversation.model, reason="same prompt: keeping model",
                     previous_model=conversation.model,
@@ -187,6 +191,7 @@ def create_app(cfg: Config | None = None) -> Starlette:
             if decision.intercept is None:
                 conversation.model, conversation.prompt_key = decision.model, key
                 conversation.compacted = False
+                conversation.failures_handled = 0
             return decision, conversation
 
     async def messages(req: Request) -> Response:
@@ -307,6 +312,7 @@ def create_app(cfg: Config | None = None) -> Starlette:
             "ollama_model": cfg.ollama_model,
             "upstream": cfg.upstream_base_url,
             "sticky": cfg.sticky,
+            "strategy": cfg.strategy,
             "tiers": [
                 {"max_complexity": t.max_complexity, "model": cfg.resolve(t.model, latest.ids)}
                 for t in cfg.active_tiers()

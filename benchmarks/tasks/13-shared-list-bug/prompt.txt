@@ -1,0 +1,1 @@
+tags added to one note show up on other notes too, fix notes.py

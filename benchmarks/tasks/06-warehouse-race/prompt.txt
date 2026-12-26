@@ -1,0 +1,1 @@
+in inventory.py, reserve() sometimes oversells when many threads call it, and transfer() can hang forever when two warehouses transfer to each other. find both root causes and fix them

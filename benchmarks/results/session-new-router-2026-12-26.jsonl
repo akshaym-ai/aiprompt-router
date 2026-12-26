@@ -1,0 +1,2 @@
+{"mode": "router", "run": 0, "prompts_done": 6, "checks": "4/4", "failed": [], "cost_usd": 0.0195, "seconds": 142.9, "requests": 25, "errors": 0, "models": {"claude-haiku-5-5": 25}, "cache_hit": 0.948, "output_tokens": 11209, "routing_ms": 1605, "switches": 0, "first_request_cache_read": 0}
+{"mode": "router", "run": 1, "prompts_done": 6, "checks": "4/4", "failed": [], "cost_usd": 0.0154, "seconds": 53.3, "requests": 18, "errors": 0, "models": {"claude-haiku-5-5": 18}, "cache_hit": 0.93, "output_tokens": 8351, "routing_ms": 1781, "switches": 0, "first_request_cache_read": 0}
