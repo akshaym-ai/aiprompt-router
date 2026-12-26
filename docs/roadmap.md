@@ -83,7 +83,6 @@ the prompt, and let people choose to share results without sharing topics.
 - Publish it as a package, so there is nothing to clone.
 - Remember open chats after a restart.
 - Support other coding tools and other companies' models. Today it is Claude only.
-- Choose a licence. Until then, others have no clear right to reuse the code.
 
 ## How to help
 

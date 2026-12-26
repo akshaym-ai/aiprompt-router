@@ -230,7 +230,6 @@ skips the router.
 - API key mode has unit tests but has not been tried against the live API.
 - Anthropic does not endorse or audit third-party gateways. Check its terms before
   offering this to others with subscription logins.
-- There is no licence yet, so others have no clear right to reuse the code.
 
 ## Development
 
@@ -249,3 +248,8 @@ pip install -e ".[dev]" && pytest     # no network or API key needed
 | `launcher.py` | The `ccr` command |
 
 **Want to help?** See [what to improve, in order](docs/roadmap.md#what-to-improve-in-order).
+
+## Licence
+
+[MIT](LICENSE). Some benchmark test data comes from other projects and keeps its own licence, listed in
+[THIRD_PARTY.md](benchmarks/THIRD_PARTY.md).
