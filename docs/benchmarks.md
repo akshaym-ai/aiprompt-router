@@ -1,6 +1,6 @@
 # The benchmark, problem by problem
 
-32 coding tasks, each a fresh Claude Code session, run on 25 and 26 December 2026. Hidden tests decide
+32 coding tasks, each a fresh Claude Code session, run with Haiku 5.5, Sonnet 5.6 and Opus 5.6. Hidden tests decide
 pass or fail. What it all means is in [what we learned](findings.md).
 
 Each cell shows runs passed, average cost and average time.

@@ -1,7 +1,6 @@
 # What we learned
 
-Everything we tried between 25 and 26 December 2026, including what did not work. Costs are estimated from
-list prices. See also [the design choices](design.md) and [what is next](roadmap.md).
+Everything we tried, including what did not work. Costs are estimated from list prices. See also [the design choices](design.md) and [what is next](roadmap.md).
 
 - [In short](#in-short)
 - [Results on 32 real tasks](#results-on-32-real-tasks)
