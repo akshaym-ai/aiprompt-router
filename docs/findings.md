@@ -76,21 +76,23 @@ Two surprises:
 
 We built five versions. Each one fixed a problem we found in the one before.
 
-| Version | In simple words | Why we moved on |
-|---|---|---|
-| 1. `score` | Rate how hard the prompt sounds, then pick a model | Saved no money |
-| 2. `start_cheap` | Start on Haiku, move up when something breaks | Missed mistakes that nobody noticed |
-| 3. Opus plans | Opus makes the plan, Sonnet writes the code | Cost more than Opus alone |
-| 4. `build_review` | Sonnet writes the code, Opus checks it | Worked, but could not learn |
-| 5. `learned` | Look at what worked before and pick the best value | This is what we use now |
+| Version | In simple words | What worked | What didn't work |
+|---|---|---|---|
+| 1. `score` | Rate how hard the prompt sounds, then pick a model | Solved all 18 tasks | Saved no money |
+| 2. `start_cheap` | Start on Haiku, move up when something breaks | Very cheap | Missed a mistake that nobody noticed |
+| 3. Opus plans | Opus makes the plan, Sonnet writes the code | Solved the task | Cost more than Opus alone |
+| 4. `build_review` | Sonnet writes the code, Opus checks it | Solved the task for less than Opus alone | Still a fixed rule, so it could not learn |
+| 5. `learned` (now) | Look at what worked before and pick the best value | 58% cheaper than always Opus | Has not beaten plain Sonnet yet |
 
 ### 1. Rate how hard the prompt sounds
 
 **The idea:** a local model gives each prompt a score from 0 (easy) to 1 (hard). Easy work goes to Haiku, normal work to
 Sonnet and hard work to Opus.
 
-**What didn't work:** it saved nothing. 18 tasks cost $9.11 with this router, and $9.01 with Opus alone. Hard tasks make
-up most of the bill, and it sent them to Opus even when a cheaper model could do them.
+**What worked:** it solved all 18 tasks we had at the time.
+
+**What didn't work:** it saved nothing. The 18 tasks cost $9.11 with this router, and $9.01 with Opus alone. It sent 12 of
+them to Opus and none to Haiku. Haiku alone could solve 17 of the 18.
 
 **What we learned:** "how hard does this sound?" is the wrong question. The right one is "what is the cheapest model
 that will get this right?"
@@ -111,7 +113,9 @@ of 652 examples, but nothing crashed, so the router thought all was well.
 
 **The idea:** use Opus only for the thinking, and let Sonnet do the typing.
 
-**What didn't work:** on a billing task it cost $1.08, while Opus doing everything cost $0.88. Opus still did most of the
+**What worked:** it solved the billing task we tried it on.
+
+**What didn't work:** it cost $1.08, while Opus doing everything cost $0.88. Opus still did most of the
 work, and every change of model had to load the whole chat again.
 
 **What we learned:** switching models in the middle of a chat is expensive.
@@ -121,7 +125,7 @@ work, and every change of model had to load the whole chat again.
 **The idea:** turn it around. Sonnet does the work, then Opus checks it in a separate, short chat, so the long one is
 not loaded again.
 
-**What worked:** the same billing task cost $0.72, less than Opus alone.
+**What worked:** it solved the same billing task for $0.72, less than Opus alone.
 
 **What didn't work:** it was still a rule we wrote by hand. If Sonnet got worse, or your work was different from ours, it
 would keep making the same choice.
@@ -138,8 +142,10 @@ everything, because a stronger model nearly always looks a little better.
 **How we fixed it:** we put everything in dollars: the price, the time you wait, and what a wrong answer would cost you. The
 lowest total wins. Now Opus has to be worth its price.
 
-**Where that leaves us:** it cost 58% less than always using Opus on our 32 tasks. It still has not beaten plain Sonnet, and
-it still learns the wrong thing when nobody notices a mistake. [What we plan to do about it](roadmap.md#what-to-improve-in-order).
+**What works now:** on our 32 tasks it cost 58% less than always using Opus and was about a quarter faster. It really mixes
+models, and moves up when one struggles.
+
+**What still doesn't work:** it has not beaten plain Sonnet, and it learns the wrong thing when nobody notices a mistake. [What we plan to do about it](roadmap.md#what-to-improve-in-order).
 
 ## What makes the learned router work
 
