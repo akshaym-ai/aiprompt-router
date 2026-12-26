@@ -1,0 +1,1 @@
+customers are complaining that invoices, refunds, the ledger and the monthly statements don't agree with each other, usually by a few cents but sometimes more. docs/rules.md is how it's supposed to work. find every cause and fix it, i don't want to come back to this again. keep the public functions in billing/app.py as they are

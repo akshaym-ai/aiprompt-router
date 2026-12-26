@@ -6,7 +6,10 @@ always allowed on a new prompt. Moving to a cheaper one must pay for itself,
 because each model has its own prompt cache and the whole conversation has to
 be written again for the new one.
 
-Two strategies choose the model for a new prompt:
+Four strategies choose the model for a new prompt:
+  learned      cheapest model whose estimated success is close to the best (learner.py)
+  build_review size up the task; complex ones are built by a cheaper model and
+               reviewed by the strongest, in a subagent with a small, fresh context
   start_cheap  begin on the cheapest model and move up on evidence of trouble
   score        map a 0-1 complexity score to a tier
 """
@@ -18,13 +21,14 @@ import time
 from collections import OrderedDict
 from dataclasses import dataclass, field
 
-from .classifier import ClassifierResult
+from .classifier import ClassifierResult, has_plan
 from .config import Config
 from .decisionlog import prompt_tokens
 from .models import rates_for
 
 _INTERCEPT_ACTIONS = {"suggest", "block"}
 _MAX_CONVERSATIONS = 1000
+SIZED = ("learned", "build_review")  # strategies that use the judge's size
 
 
 @dataclass
@@ -57,6 +61,15 @@ class Conversation:
     prompt_key: str | None = None
     compacted: bool = False
     failures_handled: int = 0  # length of a failure streak we already moved up for
+    # build_review only
+    phase: str | None = None  # plan | build
+    needs_review: bool = False
+    edited: bool = False
+    direct: bool = False  # the user picked a model by hand, so stay out of it
+    task: dict | None = None  # learned only: what we will remember about the current task
+    tests_passed: bool | None = None
+    awaiting_reviewer: bool = False  # the next new subagent is the reviewer
+    judged: tuple[str, ClassifierResult] | None = None  # by the prompt hook, for the next request
     context_tokens: int = 0
     output_tokens: int = 500  # recent average per request
     cache_ttl_s: int = 300
@@ -110,6 +123,14 @@ def decide(result: ClassifierResult, cfg: Config, latest: dict[str, str] | None 
             fallback_used=True,
             classifier=result,
         )
+    if cfg.strategy == "learned" and result.pick:
+        return Decision(result.pick, result.pick_reason, classifier=result)
+    if cfg.strategy in SIZED:
+        if result.size == "complex":
+            return Decision(cfg.at_least(cfg.plan, latest), "complex task" + (": planning first" if has_planner(cfg) else ""), classifier=result)
+        if result.size == "small" and not result.risky:
+            return Decision(cfg.at_least(cfg.small, latest), "small task", classifier=result)
+        return Decision(cfg.at_least(cfg.build, latest), "risky task" if result.risky else "normal task", classifier=result)
     if cfg.strategy == "start_cheap":
         if result.risky or result.broad:
             why = " and ".join(w for w, on in (("risky", result.risky), ("broad", result.broad)) if on)
@@ -149,6 +170,10 @@ def decide_sticky(
         )
 
     if result.ok and result.kind == "complaint" and cfg.move_up_on_complaint:
+        if cfg.strategy in SIZED and (not current or (cfg.strategy == "build_review" and result.size == "complex")):
+            wanted = decide(result, cfg, latest)  # often a bug report, not a complaint about us
+            wanted.previous_model = current
+            return wanted
         if not current:
             return Decision(
                 cfg.at_least(cfg.careful, latest), "complaint with no known model: starting careful", classifier=result
@@ -185,6 +210,8 @@ def decide_sticky(
     if current not in order or order.index(wanted.model) > order.index(current):
         wanted.reason += "; moving up" if current in order else ""
         return wanted
+    if cfg.strategy == "learned" and result.pick:
+        return wanted  # the learner has already counted the cost of switching
     if conversation.compacted:
         wanted.reason += "; moving down after compaction"
         return wanted
@@ -211,7 +238,7 @@ def move_up_on_failures(
     if streak < conversation.failures_handled:
         conversation.failures_handled = 0  # something succeeded since
     limit = cfg.move_up_after_failures
-    if cfg.strategy != "start_cheap" or limit <= 0 or streak - conversation.failures_handled < limit:
+    if cfg.strategy == "score" or limit <= 0 or streak - conversation.failures_handled < limit:
         return None
     higher = next_up(conversation.model, cfg, latest)
     if not higher:
@@ -220,26 +247,99 @@ def move_up_on_failures(
     return Decision(higher, f"{limit} commands failed in a row: moving up", previous_model=conversation.model)
 
 
+PLAN_NOTE = (
+    "This looks like a complex task. If it only needs an answer, just answer. Otherwise read the code you need, then, "
+    "before changing any file, write a section headed \"## Plan\": what the request really requires, including anything "
+    "implied but not said; every file and place affected; the order of work; the cases most likely to go wrong; and how "
+    "you will check the result. Continue straight into the work without waiting for approval."
+)
+CARRY_ON = "Carry out the plan now. Do not wait for approval."
+REVIEW_MARK = "[claude-router review]"
+REVIEW_NOTE = (
+    "Before finishing, get this work checked by a fresh pair of eyes. Start one general-purpose subagent, wait for it, and "
+    "give it exactly the prompt below with the two gaps filled in. Do not add your own opinion of the work.\n\n"
+    f"{REVIEW_MARK}\nYou are a strict senior engineer reviewing work you did not write. Assume it has mistakes.\n"
+    "Original request: <the user's request, word for word>\n"
+    "Files changed: <paths>\n"
+    "List every requirement, stated or implied, including any in the project's docs. Read the changed files and whatever "
+    "they touch. Look hard for quiet mistakes: wrong results that raise no error, cases the tests skip, the same problem in "
+    "a place nobody checked, and what happens on failure halfway. Prove each suspicion with a small throwaway check. Fix "
+    "what is really wrong in the code itself, run the tests, remove your temporary files, and reply in under 150 words "
+    "with what you fixed and what you could not verify.\n\n"
+    "When it is done, give the user a short final summary of the whole task, including what the review changed."
+)
+
+
+def has_planner(cfg: Config) -> bool:
+    return cfg.strategy == "build_review" and cfg.at_least(cfg.plan) != cfg.at_least(cfg.build)
+
+
+def start_prompt(
+    conversation: Conversation, decision: Decision, cfg: Config, main: bool, latest: dict[str, str] | None = None
+) -> None:
+    """Set up the phases for a prompt that has just been given a model."""
+    result = decision.classifier
+    if cfg.strategy not in SIZED or not result or not result.ok or result.kind == "continue":
+        return
+    conversation.edited = conversation.awaiting_reviewer = False
+    conversation.phase = "plan" if main and result.size == "complex" and has_planner(cfg) else None
+    if cfg.strategy == "learned":  # no point in paying a model to check itself
+        wanted = result.risky and decision.model != cfg.at_least(cfg.reviewer, latest)
+    else:
+        wanted = result.risky or result.size == "complex"
+    conversation.needs_review = cfg.review and main and wanted
+
+
+def next_phase(
+    conversation: Conversation, planned: bool, edited: bool, cfg: Config, latest: dict[str, str] | None = None
+) -> Decision | None:
+    """Mid-task: hand over from planning to building."""
+    conversation.edited = conversation.edited or edited
+    if conversation.phase != "plan" or not (planned or edited):
+        return None
+    conversation.phase = "build"
+    builder = cfg.at_least(cfg.build, latest)
+    if builder == conversation.model:
+        return None
+    return Decision(builder, "plan ready: building", previous_model=conversation.model)
+
+
+def on_stop(conversation: Conversation, last_message: str) -> str | None:
+    """Claude Code wants to finish. Returns what it should do first, if anything."""
+    if conversation.phase == "plan" and not conversation.edited and has_plan(last_message):
+        conversation.phase = "build_next"
+        return CARRY_ON
+    if conversation.needs_review and conversation.edited:
+        conversation.needs_review, conversation.awaiting_reviewer = False, True
+        return REVIEW_NOTE
+    return None
+
+
+def carrying_cost(conv: Conversation, model: str, cfg: Config, now: float, output_tokens: int = 0) -> float | None:
+    """Estimated $ for `model` to load this conversation and re-read it for `sticky_horizon` requests."""
+    rates = rates_for(model, cfg.pricing)
+    if not rates:
+        return None
+    context = conv.context_tokens
+    base, read = rates["input"], rates.get("cache_read", rates["input"] * 0.1)
+    cached = conv.cached_tokens(model, now)
+    write = base * (2 if conv.cache_ttl_s >= 3600 else 1.25)
+    n = max(1, cfg.sticky_horizon)
+    total = (
+        cached * read + (context - cached) * write  # first request
+        + (n - 1) * context * read
+        + n * output_tokens * rates["output"]
+    )
+    if context > rates.get("long_threshold", float("inf")):
+        total *= rates.get("long_multiplier", 1)
+    return total / 1_000_000
+
+
 def switch_saving(conv: Conversation, current: str, target: str, cfg: Config, now: float) -> float | None:
     """Estimated $ saved over the next `sticky_horizon` requests by switching."""
 
     def cost(model: str) -> float | None:
-        rates = rates_for(model, cfg.pricing)
-        if not rates:
-            return None
-        context = conv.context_tokens
-        base, read = rates["input"], rates.get("cache_read", rates["input"] * 0.1)
-        cached = conv.cached_tokens(model, now)
-        write = base * (2 if conv.cache_ttl_s >= 3600 else 1.25)
-        n = max(1, cfg.sticky_horizon)
-        total = (
-            cached * read + (context - cached) * write  # first request
-            + (n - 1) * context * read
-            + n * conv.output_tokens * rates["output"]
-        )
-        if context > rates.get("long_threshold", float("inf")):
-            total *= rates.get("long_multiplier", 1)
-        return total / 1_000_000
+        return carrying_cost(conv, model, cfg, now, conv.output_tokens)
 
     stay, move = cost(current), cost(target)
     return None if stay is None or move is None else stay - move

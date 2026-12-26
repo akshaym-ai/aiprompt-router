@@ -7,7 +7,6 @@ import respx
 from starlette.testclient import TestClient
 
 from claude_router.classifier import ClassifierResult, classify, failure_streak
-from claude_router.config import Config
 from claude_router.policy import Conversation, decide, decide_sticky, move_up_on_failures
 from claude_router.proxy import create_app
 
@@ -29,10 +28,6 @@ def failed(text="Exit code 1\nboom"):
 
 OK = {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "t", "content": "fine"}]}
 ASK = {"role": "user", "content": "fix it"}
-
-
-def test_it_is_the_default():
-    assert Config().strategy == "start_cheap"
 
 
 def test_new_work_starts_cheap_and_risky_or_broad_work_does_not(cheap):

@@ -1,0 +1,16 @@
+{
+  "database migration": ["add a nullable column last_login to the users table with a migration", "write an alembic migration that splits full_name into two columns", "the migration for the new index locks the table, make it run online", "create the schema change for storing several addresses per customer"],
+  "react styling": ["the sidebar overlaps the content on small screens", "make the cards in the dashboard the same height", "add dark mode colours to the settings page", "the dropdown is cut off inside the modal"],
+  "flaky tests": ["test_checkout fails about one time in ten on CI, find out why", "make the date tests stop breaking at midnight", "our suite passes alone but fails when run in parallel", "stop test_sync from depending on the order tests run in"],
+  "sql performance": ["the orders report takes 40 seconds, speed up the query", "this join scans the whole events table, fix it", "find out why the search query got slow after the last release", "we do one query per row in the invoice list, batch them"],
+  "ci and docker": ["the docker image is 2 GB, make it smaller", "cache dependencies in the github actions workflow", "add a job that builds and pushes the image on tags", "the container exits straight away in staging but works locally"],
+  "docs": ["write a short readme section on how to run the project", "add docstrings to the public functions in client.py", "explain the retry settings in the docs", "update the changelog for the 2.3 release"],
+  "concurrency": ["two workers sometimes pick up the same job", "the cache returns stale values when several threads write", "requests hang forever when the connection pool is full", "make the counter safe to update from many threads"],
+  "api endpoint": ["add a GET /orders endpoint with paging", "return 404 instead of 500 when the user does not exist", "add filtering by status to the tickets endpoint", "validate the request body in POST /products"],
+  "parsing": ["write a parser for our config format with nested blocks", "parse the csv export that has quotes and line breaks inside fields", "support comments and trailing commas in the json reader", "read the bank statement text file into transactions"],
+  "auth": ["let users log in with google", "sessions should expire after 30 minutes", "add role checks so only admins can delete projects", "rotate the refresh token every time it is used"],
+  "algorithms": ["find the cheapest set of trucks that can carry all parcels", "implement shortest path with time windows", "schedule the nurses so nobody works two nights in a row", "group the points into clusters without knowing how many there are"],
+  "refactoring": ["split utils.py into smaller modules", "replace the copy pasted checks with one helper", "move the payment code out of the view layer", "turn this 300 line function into something readable"],
+  "small edits": ["rename getUsr to get_user", "bump the timeout to 30 seconds", "fix the typo in the login error message", "remove the unused imports"],
+  "types": ["add type hints to the billing module", "fix the mypy errors in models.py", "make strict mode pass in the frontend", "replace any with proper types in the api client"]
+}

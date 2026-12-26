@@ -8,6 +8,7 @@ whether the stronger model gives a better answer.
 
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -53,7 +54,7 @@ def run(name: str) -> tuple[str, list[dict], list[str]]:
     (project / "cart.py").write_text(CART)
     (project / "sync.py").write_text(SYNC)
     config, log = work / "router.toml", work / "log.jsonl"
-    config.write_text(f'[logging]\ndecisions_path = "{log}"\n')
+    config.write_text(f'[logging]\ndecisions_path = "{log}"\nlearning_path = "{work / "learning.db"}"\n')
     env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDECODE", "CLAUDE_CODE_", "CLAUDE_EFFORT"))}
     env["CLAUDE_ROUTER_CONFIG"] = str(config)
     process = subprocess.Popen(
@@ -78,6 +79,9 @@ def run(name: str) -> tuple[str, list[dict], list[str]]:
     process.stdin.close()
     process.wait(30)
     killer.cancel()
+    if (work / "learning.db").exists():
+        replies += [f"learned: {row}" for row in sqlite3.connect(work / "learning.db").execute(
+            "SELECT family, size, success, signal, round(dollars, 3), round(seconds) FROM tasks")]
     return name, [json.loads(line) for line in log.read_text().splitlines()], replies
 
 

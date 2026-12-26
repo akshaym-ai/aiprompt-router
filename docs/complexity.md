@@ -1,18 +1,75 @@
 # Choosing the model
 
-The router has two ways to pick a model for a new prompt. Set one in
+There are four ways to pick a model for a new prompt. Set one in
 `~/.claude-router/config.toml`:
 
-| Strategy | Idea | Our result on 18 tasks |
-|---|---|---|
-| `start_cheap` (default) | Begin on Haiku, and move up when something goes wrong | 17 solved, $0.73 |
-| `score` | Rate each prompt from 0 to 1 and match it to a model | 18 solved, $9.11 |
+| Strategy | Idea |
+|---|---|
+| `learned` (default) | Learn from how past tasks went, and pick the best value |
+| `build_review` | Fixed: small work on Haiku, the rest on Sonnet, and Opus reviews complex or risky work |
+| `start_cheap` | Fixed: begin on Haiku, and move up when something goes wrong |
+| `score` | Rate each prompt from 0 to 1 and match it to a model with cutoffs you set |
 
-The [findings](findings.md) explain why the default changed.
+How each one did is in [what we learned](findings.md).
+
+## learned
+
+You do not write rules. For each new prompt the router:
+
+1. **Sorts it** with a local model: small, normal or complex, and risky or not.
+2. **Finds similar past work** with a local embedding model.
+3. **Estimates each model** from that history: chance of getting it right, price and time.
+4. **Adds it up** and picks the lowest total:
+
+> price + minutes × `minute_value` + chance of a wrong answer × `failure_cost`
+
+It also counts the cost of switching models in a long chat, because the new model has to load
+the whole conversation.
+
+**What it learns from.** Nobody has to give feedback, but it helps:
+
+| What happens | What it concludes |
+|---|---|
+| The tests it ran passed | Worked |
+| You moved on without complaining | Probably worked |
+| It finished with failing tests | Probably did not work |
+| You say it is wrong, or commands keep failing | Did not work. It also moves up one model right away. |
+
+**When you start**, it knows only our benchmark averages: small work goes to Haiku, and most
+other work to Sonnet. Opus comes in when Sonnet fails at that kind of work, for some risky work,
+and as a reviewer. See what it knows with `claude-router learned`.
+
+**Risky work** (security, payments, live data) counts as an expensive mistake whatever its size.
+Unless Opus did the work, a separate Opus subagent checks the result before it finishes and fixes
+what is wrong.
+
+```toml
+[routing]
+strategy = "learned"
+failure_cost = 5.0      # dollars a wrong answer costs you, on ordinary work
+minute_value = 0.10     # dollars a minute of waiting costs you
+explore = 0.02          # 2 in 100 tasks try a neighbouring model, to keep learning
+review = true           # Opus checks risky work
+```
+
+`failure_cost` is the setting that matters most. A mistake on small work counts for a fifth of it, on
+complex work three times, and on risky work five times.
+
+| You want | Change |
+|---|---|
+| Fewer mistakes | `failure_cost = 10` or more |
+| Lower cost | `failure_cost = 2`, `review = false` |
+| Less waiting | `minute_value = 0.50` |
+
+**What is stored.** `~/.claude-router/learning.db` holds numbers, never prompt text. The numbers still
+hint at the topic of each prompt, so the file is readable only by you. Delete it to start over.
+
+**Know the blind spot.** If the answer is wrong and nobody notices, the router learns that it was
+right. Say so when something is wrong.
 
 ## start_cheap
 
-Llama 3.1 8B answers three simple questions about your prompt:
+The local model answers three simple questions about your prompt:
 
 | Question | Effect |
 |---|---|
@@ -49,11 +106,11 @@ does not notice. Read the result, and say so if it is wrong: that moves it up.
 
 ## score
 
-The original strategy. It is kept for comparison and for people who want fixed rules.
+The original strategy, tested with Llama 3.1 8B. It is kept for comparison and for people who want fixed rules.
 
 ### How a prompt is scored
 
-Llama 3.1 8B reads the text you typed and returns a few numbers. It does not see
+The local model reads the text you typed and returns a few numbers. It does not see
 your files, the tool output or the earlier conversation.
 
 | Field | Meaning | Used for |
@@ -223,7 +280,7 @@ The `reason` field in `~/.claude-router/decisions.jsonl` explains each choice.
 
 ```toml
 [ollama]
-model = "llama3.1:8b"
+model = "llama3.1:8b"      # what these cutoffs were tuned with; the default is now gemma4:e4b
 ```
 
 A different classifier will use different steps, so check its scores before you

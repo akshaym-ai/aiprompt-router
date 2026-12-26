@@ -1,58 +1,55 @@
 # claude-router
 
-**Use Claude Code as usual, and let a local router pick the Claude model.** It starts
-on Haiku, the cheapest, and moves up to Sonnet or Opus when there is a reason to.
+**Use Claude Code as usual, and let a router on your own machine pick the Claude model.** It
+learns which model is good enough for which work, and weighs price, waiting time and the
+risk of a wrong answer.
 
 ```mermaid
 flowchart LR
     A["You type a prompt<br/>in Claude Code"] --> B["claude-router<br/>on your machine"]
-    B <-->|"new, risky or a complaint?"| C["Llama 3.1 8B<br/>via Ollama"]
-    B -->|new task| D[Haiku]
-    B -->|risky or very broad| E[Sonnet]
-    D -.->|"it went wrong"| E
-    E -.->|"it went wrong"| F[Opus]
+    B <-->|"how big? risky?<br/>what worked before?"| C["Two small local models<br/>via Ollama"]
+    B -->|best value| D["Haiku, Sonnet<br/>or Opus"]
+    D -.->|"did it work?"| B
 ```
 
-> **Status: experimental.** The first design failed its own benchmark, and this is the
-> second. It is cheap, but moving up has only been tested in staged sessions, not
-> on real work. See [what we learned](docs/findings.md).
+> **Status: experimental.** It clearly beats always using Opus. On our own tasks it did not beat
+> always using Sonnet. See [what we learned](docs/findings.md).
 
-- **Same Claude Code.** Your tools, settings, permissions and login still work.
-- **Local decisions.** Prompts are sorted on your machine, and the log holds no
-  prompt text or credentials.
-- **Cache-aware.** It keeps one model for a whole task and switches down only when
-  that pays off.
+- **No rules to write.** It learns from passed tests, failures and complaints, on its own.
+- **Local decisions.** No online model judges your prompts, and nothing it stores holds prompt
+  text or credentials.
+- **It can change its mind.** If a model gets stuck or you say it is wrong, it moves up one model.
+- **A second look at risky work.** Opus reviews changes to things like security and payments.
 - **Works with a Claude subscription or an API key.**
 
 ## Results
 
-18 coding tasks, from a one-line fix to a full Markdown parser, checked by hidden
-tests:
+32 coding tasks, from a typo fix to a full HTML parser, checked by hidden tests:
 
-| Setup | Solved | Total cost |
-|---|---:|---:|
-| Always Haiku 5.5 | 17 of 18 | $0.85 |
-| **This router** | **17 of 18** | **$0.73** |
-| Always Sonnet 5.6 | 18 of 18 | $2.92 |
-| Always Opus 5.6 | 18 of 18 | $9.01 |
-| Our first design, scoring prompts 0 to 1 | 18 of 18 | $9.11 |
+| Setup | Solved, on average | Total cost | Total time | Runs |
+|---|---:|---:|---:|---:|
+| Always Haiku | 30.2 of 32 | $2.82 | 134 min | 38 |
+| Always Sonnet | 31.8 of 32 | $7.68 | 68 min | 68 |
+| Always Opus | 32.0 of 32 | $20.52 | 96 min | 36 |
+| **Learned router** | 31.0 of 32 | $8.58 | 69 min | 64 |
 
-- **Starting cheap works.** It cost 92% less than always using Opus and missed one task.
-- **On these tasks the router was the same as always Haiku.** It never needed to move
-  up, so the small cost difference between them is chance. In
-  [staged sessions](docs/findings.md#does-it-really-climb-to-opus) it did climb to Opus.
-- **It can miss quiet mistakes.** On the task it failed, 6 of 652 examples were wrong
-  and nothing visibly broke, so it stayed on Haiku.
-- **If a wrong answer is expensive, start on Sonnet.** It solved everything for a third
-  of the cost of Opus. It is a [two-line setting](docs/complexity.md#start_cheap).
+- **Against always Opus: 58% cheaper and about a quarter faster**, for about one more miss in 32 tasks.
+- **Against always Sonnet: no gain on these tasks.** Quality was similar, and the router cost about 12%
+  more, because it pays for Opus reviews of risky work.
+- **What you get over Sonnet is a router that adapts.** In [simulations](docs/findings.md#the-simulation)
+  where some work needs Opus, or Sonnet gets worse, it moved that work up and beat always using Sonnet. We have
+  not seen this on real work yet.
 
-This was one run per task, on clear and self-contained problems, with costs estimated
-from list prices. Real projects may differ.
+Costs are estimated from list prices. Tasks ran one to four times, so small differences are noise.
 
-**Read more:** [every problem and how each model did](docs/benchmarks.md) ·
-[what we learned, and what is next](docs/findings.md)
+**Read more**
 
-**Added delay:** about 0.3 s per prompt, and none on the steps that follow.
+| Page | What is in it |
+|---|---|
+| [What we learned](docs/findings.md) | Five designs, what failed and why, the simulation, limits |
+| [The benchmark](docs/benchmarks.md) | All 32 problems and how each model did |
+| [Local models](docs/judges.md) | 16 models compared as the judge: accuracy, speed, memory |
+| [Model choice guide](docs/complexity.md) | How it decides, and how to tune it |
 
 ## Quick start
 
@@ -64,8 +61,16 @@ git clone https://github.com/akshaym-ai/aiprompt-router.git
 cd aiprompt-router
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e .
-claude-router setup     # downloads llama3.1:8b (about 5 GB) and writes the config
+claude-router setup     # downloads two local models (about 10 GB) and writes the config
 ```
+
+**Less than 32 GB of memory?** Use a judge that needs 3 GB instead of 10. Before `setup`:
+
+```bash
+export CLAUDE_ROUTER_CLASSIFIER=qwen3:4b
+```
+
+To keep that choice, set `model = "qwen3:4b"` under `[ollama]` in the config.
 
 Then, in any project:
 
@@ -89,32 +94,32 @@ If something is off, run `claude-router doctor`.
 
 ## How it picks a model
 
-| What happens | Model |
-|---|---|
-| You ask for something new | Haiku |
-| It is risky (passwords, payments, live data) or very broad | Sonnet |
-| You say "still broken" or "that's not what I meant" | One model up |
-| 3 commands in a row fail during a task | One model up |
-| You say "yes" or "go ahead" | No change |
+For each new prompt it adds up, for every model:
 
-All of it can be changed in `~/.claude-router/config.toml`:
+> price + minutes of waiting + chance of a wrong answer × what a wrong answer costs you
+
+and picks the lowest. The chances, prices and times come from similar work you did before. Until there is
+some, it uses our benchmark averages: small work starts on Haiku and most other work on Sonnet.
+
+| What happens next | What the router does |
+|---|---|
+| You say "yes" or "go ahead" | Keeps the model |
+| 3 commands in a row fail | Moves up one model, and remembers |
+| You say "still broken" | Moves up one model, and remembers |
+| Tests pass, or you move on | Remembers that it worked |
+| The work is risky (security, payments, live data) | Opus reviews it before it finishes, or does it |
+
+Three numbers in `~/.claude-router/config.toml` say what matters to you:
 
 ```toml
 [routing]
-start = "haiku"
-careful = "sonnet"
-move_up_on_complaint = true
-move_up_after_failures = 3
+failure_cost = 5.0      # dollars a wrong answer costs you; higher = stronger models
+minute_value = 0.10     # dollars a minute of waiting costs you; higher = faster models
+review = true           # Opus checks risky work
 ```
 
-See what it would do with a prompt, without sending it to Claude:
-
-```bash
-claude-router route "change how we hash passwords"
-```
-
-The **[model choice guide](docs/complexity.md)** covers safer and cheaper setups, and
-the older strategy that gives each prompt a complexity score with cutoffs you can tune.
+See what it has learned with `claude-router learned`. The
+**[model choice guide](docs/complexity.md)** explains the rest, and three simpler strategies with fixed rules.
 
 ## Sticky routing, and why it is on
 
@@ -126,14 +131,14 @@ of those steps. Without it:
   With 100k tokens of context, staying on Opus 5.6 costs about $0.02 to re-read,
   while moving to Sonnet 5.6 costs about $0.40 to write its cache.
 - **It loses reasoning.** Haiku and Sonnet cannot read Opus's earlier thinking.
-- **It is slower.** Every step waits for the classifier.
+- **It is slower.** Every step waits for the local judge.
 
 | Situation | Model |
 |---|---|
 | Tool steps within a prompt | Unchanged, unless commands keep failing |
 | Follow-ups ("yes do it") | Unchanged |
-| Something went wrong, or the new prompt needs a stronger model | Moves up |
-| New prompt that a cheaper model could do | Moves down if it pays for itself within `horizon` requests, or after a compaction |
+| Something went wrong | Moves up |
+| New prompt | Best value, counting the cost of reloading this chat on another model |
 | Subagents | Routed separately from the main chat |
 | Titles, summaries, compaction | The conversation's current model |
 | Classifier unavailable | Unchanged, or `default_model` in a new conversation |
@@ -210,8 +215,10 @@ skips the router.
 - Claude Code's own cost display prices Router (auto) as if it were Opus. Use the
   router's log instead.
 - Claude Code turns off Remote Control when it runs through any proxy.
-- The router forgets conversations when it exits, so the first prompt after
-  `--resume` starts fresh.
+- The router remembers what it learned, but forgets open conversations when it exits, so the
+  first prompt after `--resume` starts fresh.
+- If an answer is wrong and nobody notices, the router learns that it was right.
+- What it learns stays on one machine. It is not shared across a team yet.
 - API key mode has unit tests but has not been tried against the live API.
 - Anthropic does not endorse or audit third-party gateways. Check its terms before
   offering this to others with subscription logins.
@@ -224,10 +231,11 @@ pip install -e ".[dev]" && pytest     # no network or API key needed
 
 | File | Job |
 |---|---|
-| `classifier.py` | Sorts or scores a prompt with Ollama |
-| `policy.py` | Picks the model, and works out the cost of switching |
+| `classifier.py` | Sorts a prompt with the local models, and reads test results |
+| `learner.py` | Estimates each model from past tasks and picks the best value |
+| `policy.py` | Sticky routing, moving up, reviews, and the cost of switching |
 | `models.py` | Model versions, prices, and which fields each model accepts |
 | `proxy.py` | Forwards requests and streams replies |
 | `launcher.py` | The `ccr` command |
 
-**Next:** a redesign based on [the findings](docs/findings.md#ideas-for-the-redesign).
+**Next:** [a pilot on real work](docs/findings.md#what-is-next).

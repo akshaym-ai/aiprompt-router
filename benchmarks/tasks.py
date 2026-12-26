@@ -28,9 +28,38 @@ MODES = {
     "opus": ["--model", "claude-opus-5-6"],
     "router": [],
     "router_score": [],
+    "router_review": [],
+    "router_learned": [],
 }
-MODE_ENV = {"router": {"CLAUDE_ROUTER_STRATEGY": "start_cheap"}, "router_score": {"CLAUDE_ROUTER_STRATEGY": "score"}}
+MODE_ENV = {"router": {"CLAUDE_ROUTER_STRATEGY": "start_cheap"}, "router_score": {"CLAUDE_ROUTER_STRATEGY": "score"},
+            "router_review": {"CLAUDE_ROUTER_STRATEGY": "build_review", "CLAUDE_ROUTER_CLASSIFIER": "gemma4:e4b"},
+            "router_learned": {"CLAUDE_ROUTER_STRATEGY": "learned", "CLAUDE_ROUTER_CLASSIFIER": "gemma4:e4b"}}
 TIME_LIMIT_S = 12 * 60
+LONG_TIME_LIMIT_S = 25 * 60  # tasks from 19 on
+
+
+class Budget:
+    """Stops every run when the money is gone. Counts runs in progress too."""
+
+    def __init__(self, limit: float, spent: float) -> None:
+        # Keep some back: a request already in flight is only priced when it ends.
+        self.limit, self.finished, self.logs = limit * 0.92, spent, {}
+
+    def spent(self) -> float:
+        total = self.finished
+        for log in list(self.logs.values()):
+            for line in log.read_text().splitlines() if log.exists() else []:
+                try:
+                    total += json.loads(line).get("cost_usd") or 0
+                except ValueError:
+                    pass  # half-written line
+        return total
+
+    def gone(self) -> bool:
+        return self.spent() >= self.limit
+
+
+budget = Budget(float("inf"), 0)
 _one_check_at_a_time = threading.Lock()  # some checks measure speed
 
 
@@ -59,11 +88,15 @@ def run(task: str, mode: str, n: int) -> dict:
     work = Path(tempfile.mkdtemp(prefix="bench-"))  # away from the repo and its answers
     project, config, log = work / "project", work / "router.toml", work / "log.jsonl"
     shutil.copytree(source / "start", project) if (source / "start").exists() else project.mkdir()
-    config.write_text(f'[logging]\ndecisions_path = "{log}"\n')
+    # The learned router keeps its memory from one task to the next. Run it with --parallel 1.
+    memory = Path(tempfile.gettempdir()) / "claude-router-benchmark-learning.db"
+    config.write_text(f'[logging]\ndecisions_path = "{log}"\nlearning_path = "{memory}"\n')
     env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDECODE", "CLAUDE_CODE_", "CLAUDE_EFFORT"))}
     env["CLAUDE_ROUTER_CONFIG"] = str(config)
     env.update(MODE_ENV.get(mode, {}))
-    started = time.time()
+    started, out_of_money = time.time(), False
+    budget.logs[work.name] = log
+    limit = LONG_TIME_LIMIT_S if int(task[:2]) >= 19 else TIME_LIMIT_S
     with (work / "transcript.jsonl").open("w") as out:
         process = subprocess.Popen(
             [str(Path(sys.executable).parent / "ccr"), "-p", (source / "prompt.txt").read_text().strip(),
@@ -74,11 +107,10 @@ def run(task: str, mode: str, n: int) -> dict:
             cwd=project, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL,
             start_new_session=True,
         )
-        try:
-            process.wait(TIME_LIMIT_S)
-            timed_out = False
-        except subprocess.TimeoutExpired:
-            timed_out = True
+        while process.poll() is None and time.time() - started < limit and not out_of_money:
+            time.sleep(1)
+            out_of_money = budget.gone()
+        timed_out = process.poll() is None and not out_of_money
         try:
             os.killpg(process.pid, signal.SIGKILL)  # also stops anything it left running
         except ProcessLookupError:
@@ -115,12 +147,14 @@ def run(task: str, mode: str, n: int) -> dict:
     return {
         "task": task, "mode": mode, "run": n,
         "solved": bool(check) and not any(c.startswith("FAIL") for c in check) and check[-1] != "0",
-        "check": check, "timed_out": timed_out, "leftovers_stopped": leftovers,
+        "check": check, "timed_out": timed_out, "out_of_money": out_of_money, "leftovers_stopped": leftovers,
         "api_error": str(final.get("result"))[:200] if final.get("is_error") else None,
         "cost_usd": round(sum(r.get("cost_usd") or 0 for r in rows), 4), "seconds": round(seconds, 1),
         "requests": len(rows), "failed_requests": sum(r["status"] != 200 for r in rows), "models": models,
         "output_tokens": sum(u.get("output_tokens") or 0 for u in usage),
         "complexity": next((r["classifier"]["complexity"] for r in main if r.get("classifier")), None),
+        "main_requests": len(main), "first_judged": next((r["classifier"] for r in main if r.get("classifier")), None),
+        "cost_by_model": {m: round(sum(r.get("cost_usd") or 0 for r in rows if r["model"] == m), 4) for m in models},
         "moves": moves, "saw_answers": "benchmarks/tasks" in transcript, "work": work.name,
     }
 
@@ -132,12 +166,17 @@ def main() -> None:
     p.add_argument("--tasks", default="", help="comma-separated task numbers; default all")
     p.add_argument("--modes", default=",".join(MODES))
     p.add_argument("--parallel", type=int, default=3)
+    p.add_argument("--budget", type=float, default=float("inf"), help="stop everything at this many dollars")
+    p.add_argument("--spent", type=float, default=0, help="dollars of the budget already used elsewhere")
     args = p.parse_args()
     wanted = tuple(filter(None, args.tasks.split(",")))
     seen = set()
     if args.results.exists():
         for r in map(json.loads, args.results.read_text().splitlines()):
             seen.add((r["task"], r["mode"], r["run"]))
+            args.spent += r["cost_usd"]
+    global budget
+    budget = Budget(args.budget, args.spent)
     jobs = [
         (task, mode, n) for n in range(args.repeats) for task in TASKS for mode in args.modes.split(",")
         if (not wanted or task.startswith(wanted)) and (task, mode, n) not in seen
@@ -145,6 +184,9 @@ def main() -> None:
     write = threading.Lock()
 
     def job(spec: tuple) -> None:
+        if budget.gone():
+            print(f"skipped {spec}: budget used up", flush=True)
+            return
         result = run(*spec)
         with write, args.results.open("a") as f:
             f.write(json.dumps(result) + "\n")

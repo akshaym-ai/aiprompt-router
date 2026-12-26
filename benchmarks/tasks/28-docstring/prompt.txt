@@ -1,0 +1,1 @@
+add type hints and a one line docstring to every function in text.py, don't change what they do

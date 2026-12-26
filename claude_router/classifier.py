@@ -84,12 +84,51 @@ USER MESSAGE:
 \"\"\"
 """
 
+_JUDGE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "kind": {"type": "string", "enum": ["new", "continue", "complaint"]},
+        "size": {"type": "string", "enum": ["small", "normal", "complex"]},
+        "risky": {"type": "boolean"},
+    },
+    "required": ["kind", "size", "risky"],
+}
+_JUDGE_PROMPT = """Sort a message sent to a coding assistant. Reply with JSON only.
+
+kind:
+- "new": names a task or asks a question of its own
+- "continue": agrees, answers, or says carry on, with no task of its own
+- "complaint": says the last attempt is wrong, broken or not wanted
+
+size of the work:
+- "small": a question, or a quick edit in one place
+- "normal": one ordinary feature, script, test file or clear bug
+- "complex": a difficult algorithm, a full parser or solver, a bug with an unknown cause, or changes across many files or services
+
+risky: true if a mistake could cause serious harm that is hard to undo (security, login, payments, live data).
+
+If you are unsure between two sizes, pick the larger one.
+
+Message:
+{text}"""
+
 # The small model misses some risky requests, so these words count as well.
 _RISKY_WORDS = re.compile(
     r"\b(passwords?|credentials?|encrypt\w*|refunds?|payments?|billing|in prod(uction)?|live (data|database|site)"
     r"|drop (the )?(table|database)|delete all|truncate)\b",
     re.IGNORECASE,
 )
+
+# A test run, at the start of a command: not `cat pytest.ini` or `pip install pytest`.
+_TEST_COMMAND = re.compile(
+    r"(?:^|[;&|(\n])\s*(?:\w+=\S*\s+)*(?:(?:time|npx|bunx|(?:uv|poetry|pipenv|bundle|pnpm|yarn) (?:run|exec))\s+)*"
+    r"(?:\S*python[\d.]*\s+(?:-\w\s+)*?-m\s+)?(?:\S*/)?"
+    r"(?:(?:pytest|unittest|tox|nox|jest|vitest|mocha|rspec|phpunit|ctest)\b(?![\w.]|.*--(?:version|help))"
+    r"|(?:npm|pnpm|yarn|bun|go|cargo|dotnet|swift|mix|mvn|gradlew?|make|rake)\s(?:[^|;&\n]*[\s:])?(?:test|check)\b)"
+)
+_TEST_FAILED = re.compile(
+    r"^FAIL(ED)?\b|\b[1-9]\d* (failed|failing|failures?|errors?)\b|^--- FAIL|test result: FAILED", re.MULTILINE)
+_EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 
 # Claude Code wraps its own notes in these; they are not the user's words.
 _REMINDER = re.compile(r"<system-reminder>.*?</system-reminder>", re.DOTALL)
@@ -101,6 +140,9 @@ class ClassifierResult:
     quality: float = 1.0
     follow_up: bool = False
     kind: str = "new"  # new | continue | complaint
+    size: str = "normal"  # small | normal | complex
+    pick: str | None = None  # model chosen by the learner
+    pick_reason: str = ""
     risky: bool = False
     broad: bool = False
     issues: list[str] = field(default_factory=list)
@@ -114,6 +156,7 @@ class ClassifierResult:
     def as_log_dict(self) -> dict:
         return {
             "kind": self.kind,
+            "size": self.size,
             "risky": self.risky,
             "broad": self.broad,
             "complexity": self.complexity,
@@ -174,6 +217,7 @@ def _coerce_triage(text: str):
             follow_up=kind != "new",
             risky=payload.get("risky") is True or bool(_RISKY_WORDS.search(text or "")),
             broad=payload.get("broad") is True,
+            size=payload["size"] if payload.get("size") in ("small", "complex") else "normal",
             latency_ms=latency_ms,
             truncated=truncated,
             raw=raw,
@@ -214,13 +258,45 @@ def is_tool_step(body: dict) -> bool:
     return False
 
 
+def _tool_uses(body: dict) -> dict[str, str]:
+    """tool_use id -> tool name"""
+    return {
+        str(b.get("id")): str(b.get("name"))
+        for m in body.get("messages") or [] if isinstance(m, dict) and isinstance(m.get("content"), list)
+        for b in m["content"] if isinstance(b, dict) and b.get("type") == "tool_use"
+    }
+
+
+def work_since_prompt(body: dict) -> tuple[bool, bool]:
+    """(wrote a plan, edited a file) since the user last spoke."""
+    planned = edited = False
+    for message in reversed(body.get("messages") or []):
+        if _user_text(message):
+            break
+        if not isinstance(message, dict) or message.get("role") != "assistant":
+            continue
+        content = message.get("content")
+        blocks = content if isinstance(content, list) else [{"type": "text", "text": content}]
+        for block in (b for b in blocks if isinstance(b, dict)):
+            planned = planned or (block.get("type") == "text" and has_plan(str(block.get("text"))))
+            edited = edited or (block.get("type") == "tool_use" and block.get("name") in _EDIT_TOOLS)
+    return planned, edited
+
+
+def has_plan(text: str) -> bool:
+    return bool(re.search(r"^#+ Plan\b", text, re.MULTILINE))
+
+
 def failure_streak(body: dict) -> int:
     """How many of the latest commands failed in a row since the user last spoke.
+
+    Reading or editing files in between does not end a streak: "test fails, edit,
+    test fails again" is what being stuck looks like.
 
     Only commands that ran and failed count. Permission prompts and blocked
     commands also come back as errors, but say nothing about the model.
     """
-    streak = 0
+    streak, names = 0, _tool_uses(body)
     for message in reversed(body.get("messages") or []):
         if not isinstance(message, dict) or message.get("role") != "user":
             continue
@@ -232,6 +308,8 @@ def failure_streak(body: dict) -> int:
             if isinstance(text, list):
                 text = "".join(str(b.get("text", "")) for b in text if isinstance(b, dict))
             if not block.get("is_error"):
+                if names.get(str(block.get("tool_use_id")), "Bash") != "Bash":
+                    continue
                 return streak
             if str(text).lstrip().startswith("Exit code"):
                 streak += 1
@@ -246,10 +324,54 @@ async def classify(text: str, cfg: Config, client: httpx.AsyncClient | None = No
         # Only the prompt itself is sent. Including the earlier prompt was tried and
         # skewed scores (a normal coding task fell from 0.7 to 0.2 after a hard one).
         return await _ask(text, cfg, client, _PROMPT_TEMPLATE, _coerce)
+    if cfg.strategy in ("learned", "build_review"):
+        return await _ask(text, cfg, client, _JUDGE_PROMPT, _coerce_triage(text), _JUDGE_SCHEMA)
     return await _ask(text, cfg, client, _TRIAGE_TEMPLATE, _coerce_triage(text))
 
 
-async def _ask(text: str, cfg: Config, client: httpx.AsyncClient | None, template: str, parse) -> ClassifierResult:
+async def embed(text: str, cfg: Config, client: httpx.AsyncClient) -> list[float]:
+    """A vector for the prompt's topic, or [] if Ollama cannot make one."""
+    # EmbeddingGemma groups similar work much better when told what the vectors are for.
+    prefix = "task: classification | query: " if "embeddinggemma" in cfg.embed_model else ""
+    try:
+        r = await client.post(
+            f"{cfg.ollama_base_url}/api/embed",
+            json={"model": cfg.embed_model, "input": prefix + text[: cfg.max_classify_chars], "keep_alive": cfg.ollama_keep_alive},
+            timeout=cfg.ollama_timeout_s,
+        )
+        r.raise_for_status()
+        return [float(x) for x in r.json()["embeddings"][0]]
+    except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError):
+        return []
+
+
+def tests_passed(body: dict) -> bool | None:
+    """Did the latest test run since the user last spoke pass? None if there was none."""
+    commands: dict[str, str] = {}
+    outcome = None
+    for message in body.get("messages") or []:
+        if _user_text(message):
+            commands, outcome = {}, None
+        content = message.get("content") if isinstance(message, dict) else None
+        for b in content if isinstance(content, list) else []:
+            if not isinstance(b, dict):
+                continue
+            if b.get("type") == "tool_use" and isinstance(b.get("input"), dict):
+                commands[str(b.get("id"))] = str(b["input"].get("command") or "")
+            elif b.get("type") == "tool_result" and _TEST_COMMAND.search(commands.get(str(b.get("tool_use_id")), "")):
+                text = b.get("content")
+                if isinstance(text, list):
+                    text = "".join(str(t.get("text", "")) for t in text if isinstance(t, dict))
+                if b.get("is_error") and not str(text).lstrip().startswith("Exit code"):
+                    continue  # blocked, not run
+                # "pytest | tail" hides the exit code, so read the summary too.
+                outcome = not (b.get("is_error") or _TEST_FAILED.search(str(text)))
+    return outcome
+
+
+async def _ask(
+    text: str, cfg: Config, client: httpx.AsyncClient | None, template: str, parse, schema: dict | None = None
+) -> ClassifierResult:
     text = text or ""
     truncated = False
     if len(text) > cfg.max_classify_chars:
@@ -273,17 +395,27 @@ async def _ask(text: str, cfg: Config, client: httpx.AsyncClient | None, templat
         "options": {"temperature": 0.0, "num_predict": cfg.ollama_num_predict},
     }
 
+    endpoint = "generate"
+    if schema:  # the form benchmarks/judges.py compares models with
+        endpoint = "chat"
+        request = {
+            "model": cfg.ollama_model, "stream": False, "think": False, "format": schema,
+            "keep_alive": cfg.ollama_keep_alive,
+            "messages": [{"role": "user", "content": prompt}],
+            "options": {"temperature": 0, "seed": 1, "num_ctx": 4096, "num_predict": cfg.ollama_num_predict},
+        }
+
     started = time.monotonic()
     owns_client = client is None
     if owns_client:
         client = httpx.AsyncClient(timeout=cfg.ollama_timeout_s)
     try:
         resp = await client.post(
-            f"{cfg.ollama_base_url}/api/generate", json=request, timeout=cfg.ollama_timeout_s
+            f"{cfg.ollama_base_url}/api/{endpoint}", json=request, timeout=cfg.ollama_timeout_s
         )
         resp.raise_for_status()
         outer = resp.json()
-        raw = outer.get("response", "")
+        raw = outer["message"]["content"] if schema else outer.get("response", "")
         latency_ms = int((time.monotonic() - started) * 1000)
         try:
             payload = json.loads(raw)
@@ -296,7 +428,7 @@ async def _ask(text: str, cfg: Config, client: httpx.AsyncClient | None, templat
                 ok=False, error="classifier output was not an object", latency_ms=latency_ms, raw=raw
             )
         return parse(payload, raw, latency_ms, truncated)
-    except (httpx.HTTPError, ValueError) as e:
+    except (httpx.HTTPError, ValueError, KeyError, TypeError) as e:
         latency_ms = int((time.monotonic() - started) * 1000)
         return ClassifierResult(ok=False, error=f"{type(e).__name__}: {e}", latency_ms=latency_ms)
     finally:

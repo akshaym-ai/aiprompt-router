@@ -20,15 +20,19 @@ def installed_models(cfg: Config) -> list[str] | None:
         return None
 
 
+def missing_models(cfg: Config, installed: list[str]) -> list[str]:
+    needed = [cfg.ollama_model] + ([cfg.embed_model] if cfg.strategy == "learned" else [])
+    return [m for m in needed if (m if ":" in m else m + ":latest") not in installed]
+
+
 def ollama_problem(cfg: Config) -> str | None:
     models = installed_models(cfg)
     if models is None:
         if not shutil.which("ollama"):
             return "Ollama is not installed. Get it from https://ollama.com/download, then run `claude-router setup`."
         return f"Ollama is not running at {cfg.ollama_base_url}. Open the Ollama app or run `ollama serve`."
-    wanted = cfg.ollama_model if ":" in cfg.ollama_model else cfg.ollama_model + ":latest"
-    if wanted not in models:
-        return f"The classifier model {cfg.ollama_model} is not downloaded. Run `claude-router setup`."
+    for name in missing_models(cfg, models):
+        return f"The local model {name} is not downloaded. Run `claude-router setup`."
     return None
 
 
@@ -46,11 +50,13 @@ def run_setup(cfg: Config, *, check_only: bool, assume_yes: bool) -> int:
     models = installed_models(cfg)
     problem = ollama_problem(cfg)
     if problem and models is not None and not check_only:
-        size = " (about 5 GB)" if cfg.ollama_model == "llama3.1:8b" else ""
-        question = f"Download the classifier model {cfg.ollama_model}{size}? [Y/n] "
+        missing = missing_models(cfg, models)
+        size = " (about 10 GB)" if "gemma4:e4b" in missing else ""
+        question = f"Download {' and '.join(missing)}{size}? [Y/n] "
         if assume_yes or input(question).strip().lower() in ("", "y", "yes"):
             if shutil.which("ollama"):
-                subprocess.call(["ollama", "pull", cfg.ollama_model])
+                for name in missing:
+                    subprocess.call(["ollama", "pull", name])
             problem = ollama_problem(cfg)
     report(problem is None, problem or f"Ollama with {cfg.ollama_model}")
 

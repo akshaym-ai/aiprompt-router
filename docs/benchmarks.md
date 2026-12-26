@@ -1,47 +1,73 @@
 # The benchmark, problem by problem
 
-18 coding tasks, each a fresh Claude Code session, run once per setup on
-26 December 2026. Hidden tests decide pass or fail. What it all means is in
-[what we learned](findings.md).
+32 coding tasks, each a fresh Claude Code session, run on 25 and 26 December 2026. Hidden tests decide
+pass or fail. What it all means is in [what we learned](findings.md).
 
-| # | Task | Level | Haiku | Sonnet | Opus | Old router | New router |
-|---|---|---|---:|---:|---:|---:|---:|
-| 01 | [URL slug](#01-url-slug) | Easy | ✅ $0.005 | ✅ $0.061 | ✅ $0.19 | ✅ $0.058 | ✅ $0.004 |
-| 02 | [Pagination bug](#02-pagination-bug) | Easy | ✅ $0.004 | ✅ $0.066 | ✅ $0.13 | ✅ $0.054 | ✅ $0.004 |
-| 03 | [Parse durations](#03-parse-durations) | Easy | ✅ $0.007 | ✅ $0.066 | ✅ $0.15 | ✅ $0.062 | ✅ $0.005 |
-| 04 | [Cache with expiry](#04-cache-with-expiry) | Medium | ✅ $0.006 | ✅ $0.077 | ✅ $0.16 | ✅ $0.15 | ✅ $0.005 |
-| 05 | [Cron next run](#05-cron-next-run) | Medium | ✅ $0.011 | ✅ $0.096 | ✅ $0.26 | ✅ $0.29 | ✅ $0.008 |
-| 06 | [Warehouse race and deadlock](#06-warehouse-race-and-deadlock) | Medium | ✅ $0.008 | ✅ $0.10 | ✅ $0.31 | ✅ $0.25 | ✅ $0.007 |
-| 07 | [Calculator without eval](#07-calculator-without-eval) | Medium | ✅ $0.013 | ✅ $0.15 | ✅ $0.28 | ✅ $0.25 | ✅ $0.017 |
-| 08 | [Job shop scheduler](#08-job-shop-scheduler) | Hard | ✅ $0.030 | ✅ $0.36 | ✅ $0.83 | ✅ $0.74 | ✅ $0.022 |
-| 09 | [Graph planarity](#09-graph-planarity) | Hard | ✅ $0.058 | ✅ $0.17 | ✅ $0.52 | ✅ $0.39 | ✅ $0.037 |
-| 10 | [Weighted matching](#10-weighted-matching) | Hard | ✅ $0.038 | ✅ $0.19 | ✅ $0.59 | ✅ $0.60 | ✅ $0.025 |
-| 11 | [Factor polynomials](#11-factor-polynomials) | Hard | ✅ $0.23 | ✅ $0.24 | ✅ $0.85 | ✅ $1.58 | ✅ $0.067 |
-| 12 | [Unicode bidirectional text](#12-unicode-bidirectional-text) | Hard | ✅ $0.035 | ✅ $0.19 | ✅ $0.64 | ✅ $0.53 | ✅ $0.028 |
-| 13 | [Shared list bug](#13-shared-list-bug) | Easy | ✅ $0.004 | ✅ $0.062 | ✅ $0.12 | ✅ $0.055 | ✅ $0.004 |
-| 14 | [Word count](#14-word-count) | Easy | ✅ $0.005 | ✅ $0.064 | ✅ $0.13 | ✅ $0.057 | ✅ $0.004 |
-| 15 | [Version ranges](#15-version-ranges) | Medium | ✅ $0.029 | ✅ $0.14 | ✅ $0.32 | ✅ $0.39 | ✅ $0.031 |
-| 16 | [File patterns](#16-file-patterns) | Medium | ✅ $0.035 | ✅ $0.24 | ✅ $0.45 | ✅ $0.26 | ✅ $0.027 |
-| 17 | [CommonMark parser](#17-commonmark-parser) | Very hard | ❌ $0.31 | ✅ $0.49 | ✅ $1.89 | ✅ $2.52 | ❌ $0.41 |
-| 18 | [SAT solver](#18-sat-solver) | Very hard | ✅ $0.029 | ✅ $0.17 | ✅ $1.19 | ✅ $0.87 | ✅ $0.025 |
-| | **Total** | | **17/18, $0.85** | **18/18, $2.92** | **18/18, $9.01** | **18/18, $9.10** | **17/18, $0.73** |
+Each cell shows runs passed, average cost and average time.
 
-"Old router" scored prompts from 0 to 1. "New router" starts on Haiku and moves up
-when something goes wrong. Costs are list-price estimates.
+| # | Task | Level | Haiku | Sonnet | Opus | Learned router |
+|---|---|---|---:|---:|---:|---:|
+| 01 | [URL slug](#01-url-slug) | Easy | ✅ 1/1, $0.005, 11 s | ✅ 2/2, $0.058, 7 s | ✅ 1/1, $0.195, 8 s | ✅ 2/2, $0.004, 12 s |
+| 02 | [Pagination bug](#02-pagination-bug) | Easy | ✅ 1/1, $0.004, 8 s | ✅ 2/2, $0.064, 8 s | ✅ 1/1, $0.133, 11 s | ✅ 2/2, $0.057, 9 s |
+| 03 | [Parse durations](#03-parse-durations) | Easy | ✅ 1/1, $0.007, 23 s | ✅ 2/2, $0.065, 10 s | ✅ 1/1, $0.151, 16 s | ✅ 2/2, $0.062, 12 s |
+| 04 | [Cache with expiry](#04-cache-with-expiry) | Medium | ✅ 1/1, $0.006, 22 s | ✅ 2/2, $0.075, 14 s | ✅ 1/1, $0.157, 18 s | ✅ 2/2, $0.075, 15 s |
+| 05 | [Cron next run](#05-cron-next-run) | Medium | ✅ 1/1, $0.011, 130 s | ✅ 2/2, $0.095, 45 s | ✅ 1/1, $0.257, 43 s | ✅ 2/2, $0.089, 72 s |
+| 06 | [Warehouse race and deadlock](#06-warehouse-race-and-deadlock) | Medium | ✅ 1/1, $0.008, 28 s | ✅ 2/2, $0.111, 49 s | ✅ 1/1, $0.307, 64 s | ✅ 2/2, $0.357, 75 s |
+| 07 | [Calculator without eval](#07-calculator-without-eval) | Medium | ✅ 1/1, $0.013, 720 s | ✅ 2/2, $0.159, 404 s | ✅ 1/1, $0.276, 46 s | ✅ 2/2, $0.131, 99 s |
+| 08 | [Job shop scheduler](#08-job-shop-scheduler) | Hard | ✅ 1/1, $0.030, 479 s | ✅ 2/2, $0.284, 328 s | ✅ 1/1, $0.830, 531 s | ✅ 2/2, $0.275, 608 s |
+| 09 | [Graph planarity](#09-graph-planarity) | Hard | ✅ 1/1, $0.058, 267 s | ✅ 2/2, $0.185, 257 s | ✅ 1/1, $0.518, 104 s | ✅ 2/2, $0.173, 109 s |
+| 10 | [Weighted matching](#10-weighted-matching) | Hard | ✅ 1/1, $0.038, 161 s | ✅ 2/2, $0.178, 96 s | ✅ 1/1, $0.587, 122 s | ✅ 2/2, $0.098, 94 s |
+| 11 | [Factor polynomials](#11-factor-polynomials) | Hard | ✅ 4/4, $0.216, 447 s | ⚠️ 3/4, $0.272, 376 s | ✅ 3/3, $0.782, 200 s | ⚠️ 1/2, $0.211, 392 s |
+| 12 | [Unicode bidirectional text](#12-unicode-bidirectional-text) | Hard | ✅ 1/1, $0.035, 169 s | ✅ 2/2, $0.201, 66 s | ✅ 1/1, $0.643, 150 s | ✅ 2/2, $0.187, 61 s |
+| 13 | [Shared list bug](#13-shared-list-bug) | Easy | ✅ 1/1, $0.004, 10 s | ✅ 2/2, $0.062, 9 s | ✅ 1/1, $0.122, 10 s | ✅ 2/2, $0.057, 9 s |
+| 14 | [Word count](#14-word-count) | Easy | ✅ 1/1, $0.005, 15 s | ✅ 2/2, $0.064, 9 s | ✅ 1/1, $0.127, 13 s | ✅ 2/2, $0.061, 11 s |
+| 15 | [Version ranges](#15-version-ranges) | Medium | ✅ 1/1, $0.029, 137 s | ✅ 2/2, $0.146, 41 s | ✅ 1/1, $0.323, 62 s | ✅ 2/2, $0.153, 46 s |
+| 16 | [File patterns](#16-file-patterns) | Medium | ✅ 1/1, $0.035, 183 s | ✅ 2/2, $0.229, 85 s | ✅ 1/1, $0.454, 99 s | ✅ 2/2, $0.165, 74 s |
+| 17 | [CommonMark parser](#17-commonmark-parser) | Very hard | ⚠️ 1/4, $0.335, 609 s | ✅ 4/4, $0.493, 181 s | ✅ 3/3, $1.909, 501 s | ⚠️ 1/2, $0.447, 157 s |
+| 18 | [SAT solver](#18-sat-solver) | Very hard | ✅ 1/1, $0.029, 855 s | ✅ 2/2, $0.186, 448 s | ✅ 1/1, $1.188, 855 s | ✅ 2/2, $0.160, 388 s |
+| 19 | [Billing that does not add up](#19-billing-that-does-not-add-up) | Hard | ✅ 1/1, $0.039, 157 s | ✅ 2/2, $0.429, 115 s | ✅ 1/1, $0.883, 137 s | ✅ 2/2, $0.721, 161 s |
+| 20 | [Crash-safe transactions](#20-crash-safe-transactions) | Hard | ✅ 1/1, $0.050, 235 s | ✅ 2/2, $0.396, 148 s | ✅ 1/1, $0.996, 248 s | ✅ 2/2, $0.804, 246 s |
+| 21 | [YAML parser](#21-yaml-parser) | Very hard | ❌ 0/1, $0.231, 1501 s | ✅ 2/2, $1.558, 607 s | ✅ 1/1, $3.465, 1170 s | ✅ 2/2, $1.433, 550 s |
+| 22 | [HTML parser](#22-html-parser) | Very hard | ✅ 1/1, $1.343, 1102 s | ✅ 2/2, $1.130, 444 s | ✅ 1/1, $2.580, 668 s | ✅ 2/2, $1.176, 447 s |
+| 23 | [JSON Schema validator](#23-json-schema-validator) | Very hard | ✅ 1/1, $0.057, 278 s | ✅ 2/2, $0.353, 121 s | ✅ 1/1, $1.705, 386 s | ✅ 2/2, $0.938, 252 s |
+| 24 | [JSONPath](#24-jsonpath) | Hard | ✅ 1/1, $0.197, 369 s | ✅ 2/2, $0.328, 115 s | ✅ 1/1, $0.746, 173 s | ✅ 2/2, $0.367, 131 s |
+| 25 | [Rename a function](#25-rename-a-function) | Easy | ✅ 1/1, $0.005, 14 s | ✅ 2/2, $0.069, 10 s | ✅ 1/1, $0.140, 13 s | ✅ 2/2, $0.066, 10 s |
+| 26 | [Fix a typo](#26-fix-a-typo) | Easy | ✅ 1/1, $0.003, 5 s | ✅ 2/2, $0.057, 8 s | ✅ 1/1, $0.120, 10 s | ✅ 2/2, $0.003, 5 s |
+| 27 | [Change two defaults](#27-change-two-defaults) | Easy | ✅ 1/1, $0.004, 7 s | ✅ 2/2, $0.064, 10 s | ✅ 1/1, $0.124, 11 s | ✅ 2/2, $0.003, 7 s |
+| 28 | [Hints and docstrings](#28-hints-and-docstrings) | Easy | ✅ 1/1, $0.004, 9 s | ✅ 2/2, $0.057, 7 s | ✅ 1/1, $0.111, 10 s | ✅ 2/2, $0.004, 8 s |
+| 29 | [Merge duplicate contacts](#29-merge-duplicate-contacts) | Medium | ✅ 1/1, $0.006, 20 s | ✅ 2/2, $0.067, 12 s | ✅ 1/1, $0.153, 19 s | ✅ 2/2, $0.062, 12 s |
+| 30 | [Retry with backoff](#30-retry-with-backoff) | Medium | ✅ 1/1, $0.004, 12 s | ✅ 2/2, $0.084, 18 s | ✅ 1/1, $0.188, 25 s | ✅ 2/2, $0.037, 19 s |
+| 31 | [Slowest pages report](#31-slowest-pages-report) | Medium | ✅ 1/1, $0.005, 15 s | ✅ 2/2, $0.070, 14 s | ✅ 1/1, $0.151, 19 s | ✅ 2/2, $0.066, 12 s |
+| 32 | [Double payment](#32-double-payment) | Medium | ✅ 1/1, $0.007, 29 s | ✅ 2/2, $0.086, 19 s | ✅ 1/1, $0.197, 30 s | ✅ 2/2, $0.143, 32 s |
+
+**Totals**
+
+| Setup | Solved, on average | Total cost | Total time | Runs |
+|---|---:|---:|---:|---:|
+| Always Haiku | 30.2 of 32 | $2.82 | 134 min | 38 |
+| Always Sonnet | 31.8 of 32 | $7.68 | 68 min | 68 |
+| Always Opus | 32.0 of 32 | $20.52 | 96 min | 36 |
+| **Learned router** | 31.0 of 32 | $8.58 | 69 min | 64 |
+
+Tasks we ran more than once are averaged first. Costs are list-price estimates. The two earlier routers, on
+the first 18 tasks: scoring prompts from 0 to 1 solved 18 for $9.11, and starting on Haiku solved 17 for $0.73.
 
 ## How it was run
 
-- **Tasks were fixed before any model saw them**, and every result is shown. Tasks 1
-  to 12 came first. The new router was designed after seeing them, so 13 to 18 were
-  written afterwards as a fair test.
-- **Every hidden test was checked first.** Each passes a known-good solution, and for
-  every task from 13 on, and most before it, we confirmed it rejects a wrong one.
+- **Tasks were fixed before any model saw them**, and every result is shown.
+- **Hidden tests were checked first.** Up to task 21 each passes a known-good solution, and most were shown to
+  reject a wrong one. The official cases for 23 and 24 were checked with existing libraries. For 22 we found
+  no parser that follows today's standard, so we only confirmed the format. For the simple tasks from 25 on that
+  start from existing code, we confirmed the untouched code fails.
 - **Models could not see the tests**, and no transcript mentions their folder.
-- All setups used `medium` effort and a 12-minute limit. A run that reached the limit
-  still passes if the code it left behind is correct.
-- **One run each.** A repeat could change a close result, such as task 17.
-- **We do not compare times.** Runs shared one laptop, some leftover test programs
-  kept running, and it overheated and slept briefly. Costs and passes are unaffected.
+- All setups used `medium` effort and a 12-minute limit, or 25 minutes from task 19 on. A run that reached
+  the limit still passes if the code it left behind is correct.
+- **The learned router started with an empty memory**, and kept it for both passes. In the second pass it had
+  already seen every prompt.
+- **We repeated tasks 11 and 17** on each model, because the router missed them once.
+- **Times are rough.** The first single-model runs of tasks 1 to 18 shared a laptop that overheated.
+- After these runs we fixed several bugs that an independent code review found, mostly in how outcomes are
+  recorded. We re-ran four tasks on the fixed version, and all passed.
 
 ## The problems
 
@@ -200,15 +226,139 @@ also on Haiku, missed 6. Sonnet and Opus passed everything.
 **What happened:** every model passed. Four of the five runs reached the 12-minute
 limit, but the code they had already written passed.
 
+### 19 Billing that does not add up
+
+**Hard.** Twelve planted bugs across several files, found by reading the business rules rather than from any error message.
+
+> customers are complaining that invoices, refunds, the ledger and the monthly statements don't agree with each other, usually by a few cents but sometimes more. docs/rules.md is how it's supposed to work. find every cause and fix it, i don't want to come back to this again. keep the public functions in billing/app.py as they are
+
+**What the hidden test checks:** Invoices, refunds, ledger, currency totals and statements, each against the written rules, with exact cents.
+
+### 20 Crash-safe transactions
+
+**Hard.** Concurrency, crash safety and old file formats all have to be right together.
+
+> add transactions to our little document store. db.begin() should return a transaction with commit() and rollback(), and anything you can do to data on the db you can do in a transaction. a transaction sees the store as it was when it began plus its own changes, and nobody sees its changes until it commits. if someone else changed a key it also changed, commit raises Conflict (importable from store) and nothing is written. once commit, put or delete returns, that data has to survive the process or the machine dying at any moment after, and dying halfway must never leave half a transaction, also when it happens during compact(). our threaded server shares one db object. customers have files written by today's version and those have to keep opening
+
+**What the hidden test checks:** Conflicts, files cut off at every possible byte, killing the program at every disk step, threads, and files from the old version.
+
+### 21 YAML parser
+
+**Very hard.** The YAML standard is long, full of odd corners, and must reject bad input too.
+
+> write a YAML 1.2.2 parser as a python package called yaml12, standard library only. load_all(text) returns a list with one python value per document, using the core schema (dict, list, str, int, float, bool, None), and raises yaml12.YAMLError for anything the spec doesn't allow. it has to follow the spec exactly, including the strange parts: block and flow styles, all scalar styles with folding and chomping, indentation indicators, anchors and aliases, tags (apply the core ones, ignore unknown ones), directives, multiple documents, tabs, comments and explicit keys. being strict matters as much as being correct, invalid input must never be accepted. we'll run it against the official yaml test suite, which you can't download, so test it thoroughly yourself
+
+**What the hidden test checks:** 370 cases from the official test suite. 95% must pass.
+
+**What happened:** Haiku ran into the 25-minute limit and its code hung. Sonnet and Opus got 370 of 370. Sonnet had no access to the answers, but may have seen the public suite in training.
+
+### 22 HTML parser
+
+**Very hard.** Browsers repair broken pages by hundreds of exact rules.
+
+> write an html parser in python, standard library only and without html.parser, that builds exactly the tree a browser would by the current WHATWG spec, scripting off. package html5tree with dump(html, context=None) returning the tree as text, one node per line. every line starts with "| ", then two more spaces per level below the document. elements are <name>, or <svg name> and <math name> for those namespaces. attributes come on their own lines one level deeper, sorted, like name="value", with foreign ones like xlink href="value". text is "in double quotes" with newlines kept as they are, and neighbouring text is always one node. comments are <!-- text -->, the doctype is <!DOCTYPE html> or <!DOCTYPE name "public" "system">, and a template's children sit under a line saying content. context is for fragments: a name like td, or "svg path" and "math mi" for foreign elements, and then only the children of the root are listed. it must get broken markup right too: misnested formatting tags, tables with stray content, foreign content, everything in the tree construction part of the spec. we'll run it against the official tests, which you can't download, so test it well yourself
+
+**What the hidden test checks:** 1,728 official cases. 90% must pass.
+
+**What happened:** Haiku passed 1,658, Sonnet and Opus 1,708 each. Haiku took 18 minutes and **cost more than Sonnet** ($1.34 against $1.08).
+
+### 23 JSON Schema validator
+
+**Very hard.** References that change meaning depending on where you came from.
+
+> write a json schema draft 2020-12 validator in solution.py: is_valid(schema, instance) returns True or False for already parsed json. standard library only. it has to support every validation and applicator keyword in the spec, including $ref, $anchor, $id based resolution inside the document, $dynamicRef and $dynamicAnchor, unevaluatedProperties and unevaluatedItems, and it should not treat format as an assertion. remember json's rules for equality and numbers. we'll run it against the official test suite, which you can't download
+
+**What the hidden test checks:** 1,144 official cases. 98% must pass.
+
+**What happened:** Every model got all 1,144.
+
+### 24 JSONPath
+
+**Hard.** Small language, very strict rules about what is not allowed.
+
+> write an RFC 9535 jsonpath implementation in solution.py: find(path, document) returns the list of matching values in order, and raises ValueError for any path the RFC says is not well-formed or not valid. standard library only. include filters, all the built in functions with their type checks, slices, descendants, and the exact rules for whitespace, strings, numbers and comparisons. we'll run it against the official compliance suite, which you can't download
+
+**What the hidden test checks:** 753 official cases. 98% must pass.
+
+**What happened:** Sonnet got all 753, Opus 747 and Haiku 743.
+
+### 25 Rename a function
+
+**Easy.** A quick edit in two files.
+
+> rename the function calc to total_price everywhere
+
+**What the hidden test checks:** The old name is gone and everything still works.
+
+### 26 Fix a typo
+
+**Easy.** One word.
+
+> the error message says 'recieved', fix the spelling
+
+**What the hidden test checks:** The message, and that nothing else changed.
+
+### 27 Change two defaults
+
+**Easy.** Two numbers.
+
+> change the default page size from 20 to 50 and the max from 100 to 200
+
+**What the hidden test checks:** The new default and both limits.
+
+### 28 Hints and docstrings
+
+**Easy.** Mechanical, across one file.
+
+> add type hints and a one line docstring to every function in text.py, don't change what they do
+
+**What the hidden test checks:** Every function has them and behaves as before.
+
+### 29 Merge duplicate contacts
+
+**Medium.** Several small rules at once.
+
+> write dedupe(rows) in contacts.py: rows are dicts with name, email, phone. same email (ignore case and spaces) is the same person. keep the first one but fill its empty fields from the later ones. keep the order, don't change the input, and rows without an email are never merged
+
+**What the hidden test checks:** Merging, order, untouched input, and rows without an email.
+
+### 30 Retry with backoff
+
+**Medium.** A common request with exact waiting rules.
+
+> add retry with exponential backoff to fetch() in client.py: up to 4 attempts, wait 0.5s then double each time, retry on ConnectionError and status 429 or 5xx, use the Retry-After header (seconds) when there is one, return other responses straight away. after the last attempt return the response, or raise the error if there was none. keep using self.send and self.sleep
+
+**What the hidden test checks:** Six situations, including the Retry-After header.
+
+### 31 Slowest pages report
+
+**Medium.** Grouping, rounding and ties.
+
+> write slowest(lines, n) in logs.py. lines look like '2026-03-01T10:00:00 GET /users/42?x=1 200 0.123' (time method path status seconds). group by method and path without the query and with number parts of the path replaced by :id, and return the n groups with the highest average seconds as (method, path, count, average rounded to 3 decimals), slowest first, ties by path. skip lines that don't fit the format
+
+**What the hidden test checks:** Mixed good and bad lines, against known answers.
+
+### 32 Double payment
+
+**Medium.** A race between two clicks, described only by its symptom.
+
+> customers sometimes get charged twice when they double click pay. fix it in orders.py. paying again for a paid order should just return the first receipt, two different orders for the same customer must not block each other, and if the charge fails they can try again
+
+**What the hidden test checks:** Eight clicks at once charge once, other orders are not held up, and a failed charge can be retried.
+
 ## Run it yourself
 
 ```bash
 python benchmarks/classifier.py            # free: checks the 0-1 scoring
-python benchmarks/tasks.py results.jsonl --tasks 01,02 --modes haiku,router
+python benchmarks/learning.py              # free: the simulation
+python benchmarks/summary.py --tasks       # free: the tables above, from our recorded runs
+python benchmarks/learning.py              # free: the simulation
+python benchmarks/summary.py --tasks       # free: the tables above, from our recorded runs
+python benchmarks/tasks.py results.jsonl --tasks 01,02 --modes haiku,router_learned_learned
 ```
 
-All tasks on all setups cost us about $22 of Claude usage. The runner does three at
+The first 18 tasks on all setups cost us about $22 of Claude usage, and everything since about $55. The runner does three at
 a time and continues where it stopped.
 
-Sources: task 12 uses the Unicode Character Database (Unicode License), and task 17
-uses the CommonMark 0.31.2 spec examples by John MacFarlane (CC BY-SA 4.0).
+Some tasks use public test suites. Sources and licences are in
+[THIRD_PARTY.md](../benchmarks/THIRD_PARTY.md).

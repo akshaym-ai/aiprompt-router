@@ -1,0 +1,1 @@
+customers sometimes get charged twice when they double click pay. fix it in orders.py. paying again for a paid order should just return the first receipt, two different orders for the same customer must not block each other, and if the charge fails they can try again

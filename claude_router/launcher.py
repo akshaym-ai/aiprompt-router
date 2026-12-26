@@ -16,6 +16,7 @@ from pathlib import Path
 import uvicorn
 
 from .config import AUTO_MODEL, Config
+from .policy import SIZED
 from .proxy import create_app
 from .setup import ollama_problem
 
@@ -53,7 +54,19 @@ def has_chosen_effort(environ: dict[str, str]) -> bool:
         return False
 
 
-def claude_args(user_args: list[str], added_env: dict[str, str], effort_chosen: bool = True) -> list[str]:
+def hooks(cfg: Config, base_url: str) -> dict:
+    """Lets the router add a planning step and a final review to complex tasks."""
+    if cfg.strategy not in SIZED:
+        return {}
+    wait = int(cfg.ollama_timeout_s) + 5
+    command = f"curl -s -m {wait} --noproxy '*' --data-binary @- {base_url}/claude-router/hook || true"
+    entry = [{"hooks": [{"type": "command", "command": command, "timeout": wait + 5}]}]
+    return {"UserPromptSubmit": entry, "Stop": entry}
+
+
+def claude_args(
+    user_args: list[str], added_env: dict[str, str], effort_chosen: bool = True, hooks: dict | None = None
+) -> list[str]:
     def given(*flags: str) -> bool:
         return any(a == f or a.startswith(f + "=") for a in user_args for f in flags)
 
@@ -66,7 +79,7 @@ def claude_args(user_args: list[str], added_env: dict[str, str], effort_chosen: 
             args += ["--effort", "medium"]
     if not given("--settings"):
         # A base URL in the user's settings file would beat our environment.
-        args += ["--settings", json.dumps({"env": added_env})]
+        args += ["--settings", json.dumps({"env": added_env, **({"hooks": hooks} if hooks else {})})]
     return args + user_args
 
 
@@ -78,11 +91,12 @@ def run_claude(cfg: Config, user_args: list[str]) -> int:
     problem = ollama_problem(cfg)
     if problem:
         default = cfg.resolve(cfg.default_model)
-        print(f"claude-router: {problem}\nContinuing with {default} for every prompt.", file=sys.stderr)
+        print(f"claude-router: {problem}\nWithout it, prompts may all go to {default}.", file=sys.stderr)
 
     sock = socket.socket()
     sock.bind(("127.0.0.1", 0))
-    env, added = child_env(cfg, f"http://127.0.0.1:{sock.getsockname()[1]}", dict(os.environ))
+    base_url = f"http://127.0.0.1:{sock.getsockname()[1]}"
+    env, added = child_env(cfg, base_url, dict(os.environ))
 
     server = uvicorn.Server(uvicorn.Config(create_app(cfg), log_level="critical", timeout_graceful_shutdown=2))
     thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
@@ -97,7 +111,9 @@ def run_claude(cfg: Config, user_args: list[str]) -> int:
     # Ctrl-C belongs to Claude Code; the router must outlive it.
     previous = signal.signal(signal.SIGINT, lambda *_: None)
     try:
-        code = subprocess.call([binary, *claude_args(user_args, added, has_chosen_effort(env))], env=env)
+        code = subprocess.call(
+            [binary, *claude_args(user_args, added, has_chosen_effort(env), hooks(cfg, base_url))], env=env
+        )
     finally:
         signal.signal(signal.SIGINT, previous)
         server.should_exit = True

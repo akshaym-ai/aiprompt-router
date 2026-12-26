@@ -20,7 +20,7 @@ AUTO_MODEL = "claude-router-auto"
 _QUALITY_ACTIONS = ("off", "tag", "suggest", "block")
 _AUTH_MODES = ("auto", "subscription", "api_key")
 _ROUTE_MODES = ("selected", "all")
-_STRATEGIES = ("start_cheap", "score")
+_STRATEGIES = ("learned", "build_review", "start_cheap", "score")
 _EFFORTS = ("low", "medium", "high", "xhigh", "max")
 
 
@@ -44,7 +44,7 @@ class Config:
     api_key_env: str = "ANTHROPIC_API_KEY"
 
     ollama_base_url: str = "http://localhost:11434"
-    ollama_model: str = "llama3.1:8b"
+    ollama_model: str = "gemma4:e4b"
     ollama_timeout_s: float = 20.0
     ollama_num_predict: int = 256
     ollama_keep_alive: str = "30m"
@@ -58,7 +58,19 @@ class Config:
     effort: dict[str, str] = field(default_factory=dict)
 
     route: str = "selected"
-    strategy: str = "start_cheap"
+    strategy: str = "learned"
+    # strategy = "learned"
+    failure_cost: float = 5.0  # dollars a wrong answer on normal work costs you; higher = stronger models
+    minute_value: float = 0.10  # dollars a minute of waiting is worth to you; higher = faster models
+    explore: float = 0.02  # share of non-risky tasks that try a neighbouring model
+    embed_model: str = "embeddinggemma"
+    learning_path: str = "~/.claude-router/learning.db"
+    # strategy = "build_review"
+    small: str = "haiku"
+    build: str = "sonnet"
+    plan: str = "sonnet"  # starts complex tasks; a model above `build` adds a planning phase
+    reviewer: str = "opus"
+    review: bool = True
     # strategy = "start_cheap"
     start: str = "haiku"
     careful: str = "sonnet"
@@ -92,6 +104,10 @@ class Config:
         check("auth.mode", self.auth_mode, _AUTH_MODES)
         check("routing.route", self.route, _ROUTE_MODES)
         check("routing.strategy", self.strategy, _STRATEGIES)
+        if not 0 <= self.explore <= 0.5:
+            raise ValueError("routing.explore must be between 0 and 0.5")
+        if self.failure_cost < 0 or self.minute_value < 0:
+            raise ValueError("routing.failure_cost and routing.minute_value cannot be negative")
         for family, level in self.effort.items():
             check(f"effort.{family}", level, _EFFORTS)
         for family in (*self.models, *self.effort):
@@ -100,7 +116,7 @@ class Config:
             raise ValueError("no usable routing tiers: every tier's model is off")
         if self.resolve(self.default_model) is None:
             raise ValueError(f"routing.default_model {self.default_model!r} is turned off in [models]")
-        for name in ("start", "careful"):
+        for name in ("start", "careful", "small", "build", "plan", "reviewer"):
             check(f"routing.{name}", getattr(self, name), FAMILIES)
 
     def resolve(self, name: str, latest: dict[str, str] | None = None) -> str | None:
@@ -187,6 +203,16 @@ class Config:
             effort={**self.effort, **section("effort")},
             route=routing.get("route", self.route),
             strategy=routing.get("strategy", self.strategy),
+            failure_cost=float(routing.get("failure_cost", self.failure_cost)),
+            minute_value=float(routing.get("minute_value", self.minute_value)),
+            explore=float(routing.get("explore", self.explore)),
+            embed_model=ollama.get("embed_model", self.embed_model),
+            learning_path=section("logging").get("learning_path", self.learning_path),
+            small=routing.get("small", self.small),
+            build=routing.get("build", self.build),
+            plan=routing.get("plan", self.plan),
+            reviewer=routing.get("reviewer", self.reviewer),
+            review=_as_bool("routing.review", routing.get("review", self.review)),
             start=routing.get("start", self.start),
             careful=routing.get("careful", self.careful),
             move_up_on_complaint=_as_bool(
@@ -273,14 +299,29 @@ horizon = 10
 route = "selected"
 default_model = "sonnet"            # used when the classifier is unavailable
 
-# start_cheap = begin on `start` and move up when there is a reason to
-# score       = give each prompt a 0-1 complexity score and use the tiers below
-strategy = "start_cheap"
+# learned      = pick the best value from what worked before on similar tasks
+# build_review = small work on `small`, the rest on `build`, reviewed by `reviewer`
+# start_cheap  = begin on `start` and move up when there is a reason to
+# score        = give each prompt a 0-1 complexity score and use the tiers below
+strategy = "learned"
 
-start = "haiku"                     # where a new task begins
-careful = "sonnet"                  # where risky or very broad work begins
+# What things are worth to you, in dollars. These steer strategy = "learned".
+failure_cost = 5.0                  # a wrong answer on ordinary work; higher = stronger models
+minute_value = 0.10                 # a minute of waiting; higher = faster models
+explore = 0.02                      # how often to try a neighbouring model, to keep learning
+
+review = true                       # have `reviewer` check risky work before it finishes
+reviewer = "opus"
 move_up_on_complaint = true         # "still broken" -> next model up
 move_up_after_failures = 3          # failing commands in a row; 0 = never
+
+# Only for build_review:
+small = "haiku"
+build = "sonnet"
+
+# Only for start_cheap:
+start = "haiku"                     # where a new task begins
+careful = "sonnet"                  # where risky or very broad work begins
 
 # Everything below applies only to strategy = "score".
 prompt_quality_action = "off"       # off | tag | suggest | block
@@ -309,7 +350,8 @@ model = "fable"
 
 [ollama]
 base_url = "http://localhost:11434"
-model = "llama3.1:8b"
+model = "gemma4:e4b"                # needs about 10 GB of memory; "qwen3:4b" needs 3 GB
+embed_model = "embeddinggemma"      # finds similar past tasks, for strategy = "learned"
 timeout_s = 20
 keep_alive = "30m"                  # keep the classifier loaded between prompts
 
@@ -322,4 +364,5 @@ base_url = "https://api.anthropic.com"
 
 [logging]
 decisions_path = "~/.claude-router/decisions.jsonl"
+learning_path = "~/.claude-router/learning.db"   # no prompt text, but keep it private
 """

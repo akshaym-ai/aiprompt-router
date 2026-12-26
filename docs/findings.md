@@ -1,134 +1,183 @@
 # What we learned
 
-26 December 2026. Written the night the first design failed its test, so the next one
-starts from evidence.
+Everything we tried between 25 and 26 December 2026, including what did not work. Costs are estimated from
+list prices.
+
+- [In short](#in-short)
+- [Results on 32 real tasks](#results-on-32-real-tasks)
+- [How the design changed](#how-the-design-changed)
+- [What makes the learned router work](#what-makes-the-learned-router-work)
+- [The simulation](#the-simulation)
+- [Things we tried and dropped](#things-we-tried-and-dropped)
+- [What this does not show](#what-this-does-not-show)
+- [What is next](#what-is-next)
+- [Mistakes in our own testing](#mistakes-in-our-own-testing)
 
 ## In short
 
-1. **Rating a prompt's difficulty from its wording did not work.** That router cost
-   $9.11 on 18 tasks. Always using Opus cost $9.01.
-2. **Haiku 5.5 is much stronger than we assumed.** It solved 17 of 18, including
-   planarity testing, weighted matching and polynomial factoring.
-3. **Sonnet 5.6 was the safest good value.** It solved all 18 for $2.92, about a
-   third of the cost of Opus.
-4. **The new router is cheap but unproven.** It cost $0.73, but stayed on Haiku the
-   whole time. Moving up works in staged sessions, but we have not shown that it
-   improves results.
+1. **The learned router costs 58% less than always using Opus** and is about a quarter faster. It solved
+   30 of 32 tasks in the first pass and 32 of 32 in the second.
+2. **On these tasks, plain Sonnet 5.6 did slightly better and cost about 10% less.** The router pays
+   extra for Opus reviews of risky work. The two misses that separate them look like chance.
+3. **So why route?** Because "Sonnet is enough" is true today, for these tasks. When some work needs Opus, or a
+   model gets worse, a fixed choice does not notice. In simulation the router did. We have not yet seen
+   that happen on real work.
+4. **Haiku is far stronger than we expected, and not always the cheapest.** It solved every small and ordinary
+   task for a few cents at most. On the longest ones it was slow, and once cost more than Sonnet.
+5. **A small local model is a good enough judge.** No online model is needed.
 
-| Setup | Solved | Cost |
-|---|---:|---:|
-| Always Haiku | 17 of 18 | $0.85 |
-| New router (`start_cheap`) | 17 of 18 | $0.73 |
-| Always Sonnet | 18 of 18 | $2.92 |
-| Always Opus | 18 of 18 | $9.01 |
-| Old router (`score`) | 18 of 18 | $9.11 |
+## Results on 32 real tasks
 
-The gap between $0.73 and $0.85 is chance: both used only Haiku. Every problem and
-result is in [the benchmark](benchmarks.md).
+From a typo fix to a full HTML parser, each checked by hidden tests. Every run is a real Claude Code session.
+Tasks we ran more than once are averaged first, so they do not count more.
 
-## Why scoring failed
+| Setup | Solved, on average | Total cost | Total time | Runs |
+|---|---:|---:|---:|---:|
+| Always Haiku | 30.2 of 32 | $2.82 | 134 min | 38 |
+| Always Sonnet | 31.8 of 32 | $7.68 | 68 min | 68 |
+| Always Opus | 32.0 of 32 | $20.52 | 96 min | 36 |
+| **Learned router** | 31.0 of 32 | $8.58 | 69 min | 64 |
 
-- **It asked the wrong question.** "How hard does this sound?" is not "what is the
-  cheapest model that will get this right?" A one-line pagination fix scored 0.70,
-  probably because it reads like debugging.
-- **We checked it against our own opinion.** It matched our labels on 52 of 60
-  prompts, which looked good. But we had labelled as "hard" work that Haiku can do.
-- **Our first cost test hid the problem.** It showed 38% saved against always Opus.
-  That was true, but always Sonnet was cheaper still, and we had not tried Haiku.
-- **Haiku's price changes the maths.** Its token prices are about 20 times lower than
-  Sonnet's, so trying it first costs little even when it fails.
+Every task and result is in [the benchmark](benchmarks.md).
 
-On the same six-prompt session, with all hidden checks passing in every run:
+**How the router split 64 runs:** 45 on Sonnet alone, 10 on Haiku alone, and 9 on Sonnet with an Opus review.
+It never started a task on Opus, because nothing here showed that it should.
 
-| Setup | Average cost |
-|---|---:|
-| Always Opus | $0.51 |
-| Old router | $0.31 |
-| Always Sonnet | $0.19 |
-| New router | $0.02 |
+**The two misses** were both on Sonnet, in the first pass: one wrong example out of 652 in the CommonMark
+parser, and one polynomial solver that ran out of time. We repeated those two tasks on each model alone:
 
-## The one failure, and why it matters
+| Task | Haiku | Sonnet | Opus |
+|---|---:|---:|---:|
+| 11 Factor polynomials | 4 of 4 | 3 of 4 | 3 of 3 |
+| 17 CommonMark parser | 1 of 4 | 4 of 4 | 3 of 3 |
 
-Task 17 asks for a complete CommonMark parser, from memory. Haiku got 651 of 652
-examples right in one run and 646 in the other. Sonnet and Opus got all of them.
+Sonnet sometimes misses on its own, so this was chance as much as routing. One run per task is not enough to
+judge hard work, and our first benchmark made that mistake.
 
-No command failed, so the new router saw no reason to move up. **It can spot loud
-failures, not quiet ones.** Haiku did say so itself, though. In its final message it
-wrote that it could not check the official examples and that passing its own tests was
-"weak evidence". That is a signal the router ignores today.
+**The Opus reviews** cost $3.27 of the router's $17.17. In four of the five reviews we read, Opus reported and
+fixed something our hidden tests do not check, such as a warehouse function that changed stock without
+taking the lock. We did not confirm each fix ourselves.
+
+### Price and time by size of work
+
+Averages over the recorded runs that finished in time, before the final passes. The router starts from these numbers.
+
+| Work | Haiku | Sonnet | Opus |
+|---|---:|---:|---:|
+| Small | $0.005, 11 s | $0.064, 8 s | $0.145, 11 s |
+| Normal | $0.018, 130 s | $0.133, 48 s | $0.296, 54 s |
+| Complex | $0.099, 251 s | $0.407, 166 s | $1.185, 216 s |
+
+Two surprises:
+
+- **Opus is not slower.** On everyday tasks it took about as long as the others.
+- **Cheap tokens can add up.** On the HTML parser Haiku took 18 minutes and $1.34. Sonnet took 7 minutes and
+  $1.08.
+
+## How the design changed
+
+| Design | Idea | What happened |
+|---|---|---|
+| 1. `score` | Rate each prompt from 0 to 1 | As expensive as always Opus: $9.11 against $9.01 on 18 tasks |
+| 2. `start_cheap` | Begin on Haiku, move up on trouble | Very cheap, $0.73, but missed one task and never noticed |
+| 3. Plan on Opus, build on Sonnet | Opus thinks, Sonnet types | $1.08 against $0.88 for Opus alone. Opus did most of the work, and each switch reloaded the chat |
+| 4. `build_review` | Sonnet builds, a separate Opus subagent reviews | $0.72 against $0.88 for Opus alone on the billing task. Still a fixed rule |
+| 5. `learned` | Learn from results | The current default |
+
+**Why scoring failed.** "How hard does this sound?" is not "what is the cheapest model that will get this right?"
+We had also checked it against our own labels, and those called work hard that Haiku can do.
+
+**Why starting on Haiku was not enough.** It reacts to loud failures, such as a crashing command. On the CommonMark
+task Haiku got 6 of 652 examples wrong and nothing visibly broke.
+
+## What makes the learned router work
+
+How it chooses is in the [model choice guide](complexity.md#learned). These details made the difference:
+
+- **Count a wrong answer as a cost.** Our first version looked for a model "close enough to the best", and drifted
+  to Opus whatever happened. Adding up price, waiting and mistakes in dollars fixed that.
+- **Mistakes on small work are cheap.** Without scaling by size, typo fixes went to Sonnet.
+- **Silence must count nearly as much as a complaint.** Otherwise every model we use looks worse than one we have
+  never tried, and work drifts upwards.
+- **Judge similarity relative to other prompts.** Two unrelated coding requests already look 54% alike to
+  EmbeddingGemma, so a fixed cutoff treats everything as similar.
+- **Tell the embedding model what you want.** One prefix raised how often the nearest prompt was the same kind of work
+  from 27% to 59%. [Details](judges.md#the-embedding-model).
+- **Count the cost of switching.** With 80,000 tokens of chat, moving from Sonnet to Opus costs about $0.45
+  extra before any work is done.
+- **Let old results fade.** Models and code change.
+
+A decision takes about 0.1 s, nearly all of it the judge. The learning part takes 16 ms with 5,000 past tasks.
+
+**It does climb.** In a staged session (`python benchmarks/move_up.py`), two complaints moved one chat from Haiku to
+Sonnet to Opus, and the next small question went back to Haiku. All of it was remembered.
+
+## The simulation
+
+Real runs are too slow and expensive to show learning over months, so we also built simulated worlds: 24 kinds of
+work, 3,000 tasks, and a hidden success rate for each model. The router sees only what it would see in real life:
+half of all mistakes go unnoticed, some complaints are wrong, and the judge makes mistakes.
+
+Settings were chosen on one set of worlds. These results are from 24 others. "Total" is price, plus $0.10
+per minute, plus $5 for a wrong answer on ordinary work (less for small work, more for complex). Lower is better.
+
+| World | Haiku | Sonnet | Opus | Fixed rule | **Learned** | Perfect |
+|---|---:|---:|---:|---:|---:|---:|
+| Haiku is strong | $0.81 | $0.56 | $0.97 | $0.55 | **$0.59** | $0.53 |
+| Sonnet is enough | $2.03 | $0.72 | $1.14 | $0.73 | **$0.84** | $0.70 |
+| Some work needs Opus | $2.94 | $1.41 | $1.21 | $1.45 | **$1.27** | $0.85 |
+| Sonnet gets worse halfway | $3.00 | $1.46 | $1.21 | $1.51 | **$1.30** | $0.87 |
+| **Average** | $2.20 | $1.04 | $1.13 | $1.06 | **$1.00** | $0.74 |
+
+- **The router was never the best in any one world, and had the best average.** You do not know which world you are
+  in, and that is what it is for. The lead over Sonnet is only about 4%.
+- **It moved to where the work was.** It used Opus for 4% of tasks in the first world and 41% in the last.
+- **There is a lot of room left.** "Perfect" knows every hidden rate, so nobody can reach it, but the gap
+  is large. The limit is how much a prompt's wording tells you, not the maths.
+
+**Caution:** an earlier, easier simulation made the router look better. Its prompts were too easy to tell apart.
+We made them as alike as real ones, and much of the lead went away.
+
+## Things we tried and dropped
+
+| Idea | Result |
+|---|---|
+| A small model trained on all past tasks at once, instead of looking up similar ones | 0.94 against 0.95: within noise, and more complex |
+| Opus checks 10 to 25% of finished work at random, to catch quiet mistakes | Cost more than it saved |
+| Counting "the reviewer changed something" as a failure | Not built. Reviewers nearly always find something, so it would teach that every model fails |
+| Clearer wording of "risky" for the judge | No clear gain |
+| Exploring more often (5%) | Worse |
+| Planning on Opus before building | More expensive than Opus alone |
 
 ## What this does not show
 
-- **One run per task.** Small differences are noise.
-- **Clear, self-contained tasks.** Real work has vague requests, large codebases and
-  long chats. Haiku may do worse there, and we have not tested it.
-- **Well-known problems.** Many have published solutions the models may have learned.
-- **No reliable timings.** The laptop overheated during the runs. In the parts that
-  were not affected, Haiku was often slower than Sonnet on hard tasks.
-- **Whether moving up helps.** The switching works, as shown below, but no benchmark
-  task triggered it.
+- **Few runs.** Most tasks ran once or twice per setup. Differences of one task or about a dollar are noise.
+- **The second pass had an advantage.** The router had already seen those exact 32 prompts. Its choices
+  barely changed, though, so we do not credit learning for the better score.
+- **No real task needed Opus.** Until we find some, the case for routing to Opus rests on the simulation.
+- **Clear, self-contained tasks.** Real work has vague requests, large codebases and long chats.
+- **Well-known problems.** Many have public solutions the models may have seen.
+- **Times are rough.** Tasks 1 to 18 on single models ran on a laptop that overheated.
+- **The simulation is our own invention.** Its success rates are guesses, apart from the first world, which is
+  roughly based on our results.
 
-## Does it really climb to Opus?
+## What is next
 
-Yes, when pushed. We staged three real Claude Code sessions
-(`python benchmarks/move_up.py`), one run each:
-
-| Session | Models used | Cost |
-|---|---|---:|
-| Two complaints in a row | Haiku → Sonnet → Opus, then Haiku for the next new task | $0.22 |
-| A command that fails eight times | Haiku → Sonnet → Opus | $0.26 |
-| Password hashing, then a complaint | Sonnet → Opus | $0.29 |
-
-They also showed two ways it wastes money:
-
-- **It believes every complaint.** Ours were made up, and the code was already right.
-  It still moved up.
-- **It cannot tell whose fault a failure is.** The failing command was a "busy
-  server", which no model can fix. It still climbed to Opus.
-
-## Which local model should judge prompts?
-
-We asked five local models the same question: is this small, normal or complex work?
-`python benchmarks/judges.py` runs it, free and offline.
-
-| Judge | Size, 36 new prompts | Size, 18 tasks | New task seen as new | Risky work spotted | Typical delay |
-|---|---:|---:|---:|---:|---:|
-| **Gemma 4 E4B** | 33 | 8 | 47 of 54 | **6 of 6** | **107 ms** |
-| Qwen3.5 9B | **34** | 8 | 43 of 54 | 5 of 6 | 206 ms |
-| Llama 3.1 8B (used today) | 27 | 7 | 53 of 54 | 4 of 6 | 311 ms |
-| EmbeddingGemma | 25 | 7 | 53 of 54 | not tested | 22 ms |
-| Qwen3.5 4B | 24 | 11 | **54 of 54** | 5 of 6 | 236 ms |
-
-- **Gemma 4 E4B is our pick**, though the router does not use it yet.
-- **No chat model called a complex task small.** EmbeddingGemma did once.
-- **Every chat model rated most of our medium tasks as complex.** The labels are our
-  own opinion, and those tasks do sound hard.
-- **Gemma mistakes some bug reports for complaints**, such as "the button says Sumbit,
-  fix it". That would start too high, not too low.
-
-The prompts were written and labelled by us before any model saw them. It is a small
-test, so a difference of one or two prompts means little.
-
-## Ideas for the redesign
-
-1. **Listen for doubt.** If the final answer says "could not verify" or "not tested",
-   offer to have Sonnet review it.
-2. **Check, do not guess.** Have Sonnet review Haiku's finished work on tasks that
-   matter. On task 17 even Haiku plus a full Sonnet attempt would have cost less than
-   half of Opus.
-3. **Question whether we need Llama.** The router's biggest win came from its default,
-   not from classification. A few rules might replace a 5 GB download.
-4. **Decide what Opus is for.** Nothing here needed it. We need tasks that do.
-5. **Move up only when a better model could help.** A busy server or a missing tool is
-   not a reason.
-6. **Test real work.** Multi-file projects, vague requests and long sessions, several
-   runs each, and always include Haiku and Sonnet alone. A router has to beat those.
+1. **A pilot on real work**, with a few people, comparing the router with plain Sonnet. This matters most.
+2. **Share what is learned across a team.** One person makes too few tasks for the router to learn quickly.
+3. **Better signals.** Was the change kept, reverted or merged? That says more than silence.
+4. **Listen for doubt.** Haiku said its CommonMark parser rested on "weak evidence". The router ignored that.
+5. **Skip pointless climbing.** A busy server is not the model's fault, but the router still moves up.
 
 ## Mistakes in our own testing
 
-- Test programs started by the models kept running after their session ended. Six of
-  them used a full core each and overheated the laptop. The runner now stops them, and
-  runs three sessions at a time instead of six.
-- Several hidden tests were unfair at first, checking things the prompt never asked
-  for. Running a known-good solution and rereading each test caught them before any
-  model ran.
+- Test programs started by the models kept running after their session ended and overheated the laptop. The runner
+  now stops them.
+- Several hidden tests were unfair at first, checking things the prompt never asked for. Running a known-good
+  solution against each test caught them.
+- We drew conclusions from single runs, and from a simulation that was too easy.
+- In our first fixed-review runs the reviewer was Sonnet, not Opus, because the builder reworded our note. The
+  router now recognises the reviewer by timing too.
+- An independent code review found eight real bugs in the finished router. The worst: a locked memory file could
+  fail your prompt, complaining about complex work could move you to a *weaker* model, and an outage counted as a
+  success. All are fixed and tested. The benchmark runs above are from before those fixes.

@@ -1,0 +1,1 @@
+add retry with exponential backoff to fetch() in client.py: up to 4 attempts, wait 0.5s then double each time, retry on ConnectionError and status 429 or 5xx, use the Retry-After header (seconds) when there is one, return other responses straight away. after the last attempt return the response, or raise the error if there was none. keep using self.send and self.sleep

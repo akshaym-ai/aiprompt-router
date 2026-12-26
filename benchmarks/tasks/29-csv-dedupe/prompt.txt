@@ -1,0 +1,1 @@
+write dedupe(rows) in contacts.py: rows are dicts with name, email, phone. same email (ignore case and spaces) is the same person. keep the first one but fill its empty fields from the later ones. keep the order, don't change the input, and rows without an email are never merged
