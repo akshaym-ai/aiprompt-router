@@ -128,6 +128,37 @@ review = true           # Opus checks risky work
 See what it has learned with `claude-router learned`. The
 **[model choice guide](docs/complexity.md)** explains the rest, and three simpler strategies with fixed rules.
 
+## Why two local models?
+
+They do two different jobs, both on your machine:
+
+| | The judge | The memory finder |
+|---|---|---|
+| **Model** | `gemma4:e4b` | `embeddinggemma` |
+| **What it does** | Reads your prompt: is it new work or a complaint, how big, and is it risky? | Turns your prompt into 128 numbers, so similar past tasks can be found |
+| **Example** | "add refunds" is normal-sized and risky | "add refunds" is close to "fix the payment bug" from last week |
+| **What you get** | Small work can go to a cheap model, and risky work gets checked | The router can use what happened last time on work like this |
+| **Without it** | It cannot tell a typo fix from a redesign | It learns only by size, so payment code and page styling look the same |
+
+**Why local?** Your prompt is not sent to an extra online model just to be judged, there is no cost per prompt, and it takes
+about 0.1 s.
+
+**Why not one model?** We tried the memory finder alone as the judge. It got only 60 to 74 of 108 sizes right, against
+98 for Gemma. It is also small: about 0.7 GB, next to 9.4 GB for the judge. We have not yet measured how much it adds to the
+results. [How we picked them](docs/judges.md).
+
+## What it stores, and why
+
+The first versions remembered nothing, so they made the same mistake again and again. Now the router keeps a short record of
+each task, because **that is how it improves**: what kind of work it was, which model did it, whether it worked, and what it
+cost.
+
+- **It stays on your machine**, in `~/.claude-router/`.
+- **It never holds your prompts, your code or your login.** The 128 numbers do hint at the topic, so keep the file private.
+- **It is yours to delete.** Remove `learning.db` and the router starts fresh.
+
+[Exactly what is stored and how each part is used](docs/design.md#what-is-stored-and-why).
+
 ## Sticky routing, and why it is on
 
 One prompt is not one request. "Fix the login bug" becomes many: read a file, edit

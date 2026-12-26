@@ -13,7 +13,7 @@ What we considered for each part of the router, what we chose and why. The numbe
 | [How does it know what worked?](#how-does-it-know-what-worked) | Test results, failing commands and complaints |
 | [When is Opus used?](#when-is-opus-used) | When it is the best value, when others get stuck, and to review risky work |
 | [How much does it remember, and why?](#how-much-does-it-remember-and-why) | The latest 5,000 tasks, with newer ones counting more |
-| [What is stored?](#what-is-stored) | Numbers only, on your machine |
+| [What is stored, and why?](#what-is-stored-and-why) | Numbers only, on your machine |
 | [What if something breaks?](#what-if-something-breaks) | Your prompt still goes through |
 
 ## Where does the router sit?
@@ -132,11 +132,29 @@ We checked that last point. Sonnet did a number of normal tasks well, then faile
 model, so it does not find out. [Fixing this is on the roadmap](roadmap.md#5-learn-faster). Until then, if it gets stuck
 on Opus, delete `~/.claude-router/learning.db` to start over.
 
-## What is stored?
+## What is stored, and why?
 
-Numbers, in `~/.claude-router/`: the size of each task, which model did it, how it went, cost, time, and 128
-numbers describing the topic. Never the prompt, the code or your login. Those 128 numbers still
-hint at the topic, so the file is readable only by you.
+**Why we started storing data.** The first four versions kept only a log and never learned from it. If Sonnet failed at
+something on Monday, they would send the same work to Sonnet on Tuesday. To improve, the router has to
+remember what happened, so version 5 keeps a record of each task.
+
+**The memory**, `~/.claude-router/learning.db`, is what it learns from:
+
+| What it keeps | How that helps |
+|---|---|
+| 128 numbers describing the topic | Finds similar past work |
+| Size, and whether it was risky | Compares like with like |
+| Which model did it | Knows who gets the credit or the blame |
+| Whether it worked, how sure we are, and the sign we saw (such as "tests passed") | Estimates each model's chance of getting it right |
+| Cost and time | Estimates what each model will cost you next time |
+| When it happened | Lets old results fade |
+| What it expected, and whether it was an experiment | For checking its guesses later. Not used to choose |
+
+**The log**, `~/.claude-router/decisions.jsonl`, is for you. It has one line per request with the model, the reason, tokens, cost
+and delay. The router does not learn from it.
+
+**What is never stored:** your prompts, Claude's answers, your code, or your login. Nothing is sent to us or anyone else. The
+128 numbers still hint at the topic, so `learning.db` is readable only by your user account.
 
 Sharing across a team would help it learn faster. We left it out until there is a good answer for privacy.
 

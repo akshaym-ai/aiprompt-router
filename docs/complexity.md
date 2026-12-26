@@ -66,6 +66,7 @@ complex work three times, and on risky work five times.
 
 **What is stored.** `~/.claude-router/learning.db` holds numbers, never prompt text. The numbers still
 hint at the topic of each prompt, so the file is readable only by you. Delete it to start over.
+[What is in it, and why](design.md#what-is-stored-and-why).
 
 **Know the blind spot.** If the answer is wrong and nobody notices, the router learns that it was
 right. Say so when something is wrong.
