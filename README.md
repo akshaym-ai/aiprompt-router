@@ -12,8 +12,8 @@ flowchart LR
     D -.->|"did it work?"| B
 ```
 
-> **Status: experimental.** It clearly beats always using Opus. On our own tasks it did not beat
-> always using Sonnet. See [where it stands](docs/roadmap.md).
+> **Status: experimental.** It clearly beats always using Opus. Against always using Sonnet it is
+> about even: slightly more solved, for slightly more money. See [where it stands](docs/roadmap.md).
 
 - **No rules to write.** It learns from passed tests, failures and complaints, on its own.
 - **Local decisions.** No online model judges your prompts, and nothing it stores holds prompt
@@ -29,18 +29,18 @@ flowchart LR
 | Setup | Solved, on average | Total cost | Total time | Runs |
 |---|---:|---:|---:|---:|
 | Always Haiku | 30.2 of 32 | $2.82 | 134 min | 38 |
-| Always Sonnet | 31.8 of 32 | $7.68 | 68 min | 68 |
+| Always Sonnet | 31.6 of 32 | $7.82 | 68 min | 100 |
 | Always Opus | 32.0 of 32 | $20.52 | 96 min | 36 |
-| **Learned router** | 31.0 of 32 | $8.58 | 69 min | 64 |
+| **Router v2** | 32.0 of 32 | $8.60 | 72 min | 64 |
 
-- **Against always Opus: 58% cheaper and about a quarter faster**, for about one more miss in 32 tasks.
-- **Against always Sonnet: no gain on these tasks.** Quality was similar, and the router cost about 12%
-  more, because it pays for Opus reviews of risky work.
+- **Against always Opus: 58% cheaper and about a quarter faster**, and it solved every task in both passes.
+- **Against always Sonnet: slightly more solved, about 10% more expensive.** The extra money is Opus reviews of risky
+  work. The gap in tasks solved is small enough to be chance.
 - **What you get over Sonnet is a router that adapts.** In [simulations](docs/findings.md#the-simulation)
   where some work needs Opus, or Sonnet gets worse, it moved that work up and beat always using Sonnet. We have
   not seen this on real work yet.
 
-Costs are estimated from list prices. Tasks ran one to four times, so small differences are noise.
+Costs are estimated from list prices. Tasks ran one to five times, so small differences are noise.
 
 **Read more**
 
@@ -68,10 +68,10 @@ claude-router setup     # downloads two local models and writes the config
 
 `setup` picks a judge that fits your machine:
 
-| Your memory | Judge | It needs | Risky prompts found |
-|---|---|---:|---:|
-| 32 GB or more | `gemma4:e4b` | about 10 GB | 18 of 18 |
-| Less, or `setup --light` | `qwen3:4b` | about 3 GB | 7 of 18 |
+| Your memory | Judge | It needs | Risky work found | Complaints noticed |
+|---|---|---:|---:|---:|
+| 32 GB or more | `gemma4:e4b` | about 10 GB | 25 of 28 | 23 of 24 |
+| Less, or `setup --light` | `qwen3:4b` | about 3 GB | 23 of 28 | 16 of 24 |
 
 Then, in any project:
 
@@ -141,7 +141,7 @@ They do two different jobs, both on your machine:
 | **Without it** | It cannot tell a typo fix from a redesign | It learns only by size, so payment code and page styling look the same |
 
 **Why local?** Your prompt is not sent to an extra online model just to be judged, there is no cost per prompt, and it takes
-about 0.1 s.
+about 0.2 s.
 
 **Why not one model?** We tried the memory finder alone as the judge. It got only 60 to 74 of 108 sizes right, against
 98 for Gemma. It is also small: about 0.7 GB, next to 9.4 GB for the judge. We have not yet measured how much it adds to the

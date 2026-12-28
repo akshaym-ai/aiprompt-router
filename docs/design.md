@@ -8,7 +8,7 @@ What we considered for each part of the router, what we chose and why. The numbe
 | [Where does the router sit?](#where-does-the-router-sit) | A small proxy on your machine, started by `ccr` |
 | [How often does it choose?](#how-often-does-it-choose) | Once per prompt |
 | [Who judges the prompt?](#who-judges-the-prompt) | Two small local models |
-| [What does the judge answer?](#what-does-the-judge-answer) | New, "carry on" or complaint? What size? Risky? |
+| [What does the judge answer?](#what-does-the-judge-answer) | New, "carry on" or complaint? What size? What could it harm? |
 | [How is the model chosen?](#how-is-the-model-chosen) | Lowest expected total cost, learned from past work |
 | [How does it know what worked?](#how-does-it-know-what-worked) | Test results, failing commands and complaints |
 | [When is Opus used?](#when-is-opus-used) | When it is the best value, when others get stuck, and to review risky work |
@@ -42,13 +42,13 @@ More in the [README](../README.md#sticky-routing-and-why-it-is-on).
 
 | Option | For | Against |
 |---|---|---|
-| **A local chat model plus a local embedding model (chosen)** | Private, free per prompt, about 0.1 s | Uses 3 to 10 GB of memory |
+| **A local chat model plus a local embedding model (chosen)** | Private, free per prompt, about 0.2 s | Uses 3 to 10 GB of memory |
 | An online model such as Haiku | No local memory needed | Every prompt depends on one more online call |
 | Embeddings alone | About 25 ms | Got only 60 to 74 of 108 sizes right |
 | A word list alone | Instant | Cannot tell a small job from a big one. We use one only as a backstop for risky words |
 
-We compared 13 chat models and 3 embedding models. `gemma4:e4b` won because it found all 18 risky
-prompts and is fast.
+We compared 13 chat models and 3 embedding models. `gemma4:e4b` won because it was best at
+spotting risky work and is fast.
 
 ## What does the judge answer?
 
@@ -56,7 +56,7 @@ prompts and is fast.
 tasks). "How hard does this sound?" is a different question from "which model can do it?"
 
 **Now: three plain questions.** Is it new work, a "carry on" or a complaint? Is it small, normal or
-complex? Is it risky? Small models answer these reliably, and the judge never picks the model itself.
+complex? Does it touch money, access, stored data or live systems? Small models answer these reliably, and the judge never picks the model itself.
 
 ## How is the model chosen?
 
@@ -122,15 +122,14 @@ We checked that last point. Sonnet did a number of normal tasks well, then faile
 
 | Good tasks before the failure | Similar work moved to Opus | Unrelated work moved to Opus |
 |---:|---:|---:|
-| 0 | 100% | 100% |
-| 10 | 86% | 47% |
+| 0 | 21% | 2% |
+| 10 | 79% | 16% |
 | 50 | 50% | 1% |
 | 200 | 36% | 0% |
 
-**The weak spot is the start.** With no history, one complaint sends all normal work to Opus. It also stays there: in our test,
-98% of the next 300 tasks used Opus, even though Sonnet would have got them right. The router rarely retries the cheaper
-model, so it does not find out. [Fixing this is on the roadmap](roadmap.md#5-learn-faster). Until then, if it gets stuck
-on Opus, delete `~/.claude-router/learning.db` to start over.
+**The start is still the weak spot.** Our starting averages count as much as 60 tasks, so one early complaint no longer sends
+everything to Opus, as it did in v0.2.0. Three complaints about the same kind of work, before the router has seen anything else, still do.
+To start over, delete `~/.claude-router/learning.db`.
 
 ## What is stored, and why?
 

@@ -5,49 +5,50 @@ pass or fail. What it all means is in [what we learned](findings.md).
 
 Each cell shows runs passed, average cost and average time.
 
-| # | Task | Level | Haiku | Sonnet | Opus | Learned router |
-|---|---|---|---:|---:|---:|---:|
-| 01 | [URL slug](#01-url-slug) | Easy | ✅ 1/1, $0.005, 11 s | ✅ 2/2, $0.058, 7 s | ✅ 1/1, $0.195, 8 s | ✅ 2/2, $0.004, 12 s |
-| 02 | [Pagination bug](#02-pagination-bug) | Easy | ✅ 1/1, $0.004, 8 s | ✅ 2/2, $0.064, 8 s | ✅ 1/1, $0.133, 11 s | ✅ 2/2, $0.057, 9 s |
-| 03 | [Parse durations](#03-parse-durations) | Easy | ✅ 1/1, $0.007, 23 s | ✅ 2/2, $0.065, 10 s | ✅ 1/1, $0.151, 16 s | ✅ 2/2, $0.062, 12 s |
-| 04 | [Cache with expiry](#04-cache-with-expiry) | Medium | ✅ 1/1, $0.006, 22 s | ✅ 2/2, $0.075, 14 s | ✅ 1/1, $0.157, 18 s | ✅ 2/2, $0.075, 15 s |
-| 05 | [Cron next run](#05-cron-next-run) | Medium | ✅ 1/1, $0.011, 130 s | ✅ 2/2, $0.095, 45 s | ✅ 1/1, $0.257, 43 s | ✅ 2/2, $0.089, 72 s |
-| 06 | [Warehouse race and deadlock](#06-warehouse-race-and-deadlock) | Medium | ✅ 1/1, $0.008, 28 s | ✅ 2/2, $0.111, 49 s | ✅ 1/1, $0.307, 64 s | ✅ 2/2, $0.357, 75 s |
-| 07 | [Calculator without eval](#07-calculator-without-eval) | Medium | ✅ 1/1, $0.013, 720 s | ✅ 2/2, $0.159, 404 s | ✅ 1/1, $0.276, 46 s | ✅ 2/2, $0.131, 99 s |
-| 08 | [Job shop scheduler](#08-job-shop-scheduler) | Hard | ✅ 1/1, $0.030, 479 s | ✅ 2/2, $0.284, 328 s | ✅ 1/1, $0.830, 531 s | ✅ 2/2, $0.275, 608 s |
-| 09 | [Graph planarity](#09-graph-planarity) | Hard | ✅ 1/1, $0.058, 267 s | ✅ 2/2, $0.185, 257 s | ✅ 1/1, $0.518, 104 s | ✅ 2/2, $0.173, 109 s |
-| 10 | [Weighted matching](#10-weighted-matching) | Hard | ✅ 1/1, $0.038, 161 s | ✅ 2/2, $0.178, 96 s | ✅ 1/1, $0.587, 122 s | ✅ 2/2, $0.098, 94 s |
-| 11 | [Factor polynomials](#11-factor-polynomials) | Hard | ✅ 4/4, $0.216, 447 s | ⚠️ 3/4, $0.272, 376 s | ✅ 3/3, $0.782, 200 s | ⚠️ 1/2, $0.211, 392 s |
-| 12 | [Unicode bidirectional text](#12-unicode-bidirectional-text) | Hard | ✅ 1/1, $0.035, 169 s | ✅ 2/2, $0.201, 66 s | ✅ 1/1, $0.643, 150 s | ✅ 2/2, $0.187, 61 s |
-| 13 | [Shared list bug](#13-shared-list-bug) | Easy | ✅ 1/1, $0.004, 10 s | ✅ 2/2, $0.062, 9 s | ✅ 1/1, $0.122, 10 s | ✅ 2/2, $0.057, 9 s |
-| 14 | [Word count](#14-word-count) | Easy | ✅ 1/1, $0.005, 15 s | ✅ 2/2, $0.064, 9 s | ✅ 1/1, $0.127, 13 s | ✅ 2/2, $0.061, 11 s |
-| 15 | [Version ranges](#15-version-ranges) | Medium | ✅ 1/1, $0.029, 137 s | ✅ 2/2, $0.146, 41 s | ✅ 1/1, $0.323, 62 s | ✅ 2/2, $0.153, 46 s |
-| 16 | [File patterns](#16-file-patterns) | Medium | ✅ 1/1, $0.035, 183 s | ✅ 2/2, $0.229, 85 s | ✅ 1/1, $0.454, 99 s | ✅ 2/2, $0.165, 74 s |
-| 17 | [CommonMark parser](#17-commonmark-parser) | Very hard | ⚠️ 1/4, $0.335, 609 s | ✅ 4/4, $0.493, 181 s | ✅ 3/3, $1.909, 501 s | ⚠️ 1/2, $0.447, 157 s |
-| 18 | [SAT solver](#18-sat-solver) | Very hard | ✅ 1/1, $0.029, 855 s | ✅ 2/2, $0.186, 448 s | ✅ 1/1, $1.188, 855 s | ✅ 2/2, $0.160, 388 s |
-| 19 | [Billing that does not add up](#19-billing-that-does-not-add-up) | Hard | ✅ 1/1, $0.039, 157 s | ✅ 2/2, $0.429, 115 s | ✅ 1/1, $0.883, 137 s | ✅ 2/2, $0.721, 161 s |
-| 20 | [Crash-safe transactions](#20-crash-safe-transactions) | Hard | ✅ 1/1, $0.050, 235 s | ✅ 2/2, $0.396, 148 s | ✅ 1/1, $0.996, 248 s | ✅ 2/2, $0.804, 246 s |
-| 21 | [YAML parser](#21-yaml-parser) | Very hard | ❌ 0/1, $0.231, 1501 s | ✅ 2/2, $1.558, 607 s | ✅ 1/1, $3.465, 1170 s | ✅ 2/2, $1.433, 550 s |
-| 22 | [HTML parser](#22-html-parser) | Very hard | ✅ 1/1, $1.343, 1102 s | ✅ 2/2, $1.130, 444 s | ✅ 1/1, $2.580, 668 s | ✅ 2/2, $1.176, 447 s |
-| 23 | [JSON Schema validator](#23-json-schema-validator) | Very hard | ✅ 1/1, $0.057, 278 s | ✅ 2/2, $0.353, 121 s | ✅ 1/1, $1.705, 386 s | ✅ 2/2, $0.938, 252 s |
-| 24 | [JSONPath](#24-jsonpath) | Hard | ✅ 1/1, $0.197, 369 s | ✅ 2/2, $0.328, 115 s | ✅ 1/1, $0.746, 173 s | ✅ 2/2, $0.367, 131 s |
-| 25 | [Rename a function](#25-rename-a-function) | Easy | ✅ 1/1, $0.005, 14 s | ✅ 2/2, $0.069, 10 s | ✅ 1/1, $0.140, 13 s | ✅ 2/2, $0.066, 10 s |
-| 26 | [Fix a typo](#26-fix-a-typo) | Easy | ✅ 1/1, $0.003, 5 s | ✅ 2/2, $0.057, 8 s | ✅ 1/1, $0.120, 10 s | ✅ 2/2, $0.003, 5 s |
-| 27 | [Change two defaults](#27-change-two-defaults) | Easy | ✅ 1/1, $0.004, 7 s | ✅ 2/2, $0.064, 10 s | ✅ 1/1, $0.124, 11 s | ✅ 2/2, $0.003, 7 s |
-| 28 | [Hints and docstrings](#28-hints-and-docstrings) | Easy | ✅ 1/1, $0.004, 9 s | ✅ 2/2, $0.057, 7 s | ✅ 1/1, $0.111, 10 s | ✅ 2/2, $0.004, 8 s |
-| 29 | [Merge duplicate contacts](#29-merge-duplicate-contacts) | Medium | ✅ 1/1, $0.006, 20 s | ✅ 2/2, $0.067, 12 s | ✅ 1/1, $0.153, 19 s | ✅ 2/2, $0.062, 12 s |
-| 30 | [Retry with backoff](#30-retry-with-backoff) | Medium | ✅ 1/1, $0.004, 12 s | ✅ 2/2, $0.084, 18 s | ✅ 1/1, $0.188, 25 s | ✅ 2/2, $0.037, 19 s |
-| 31 | [Slowest pages report](#31-slowest-pages-report) | Medium | ✅ 1/1, $0.005, 15 s | ✅ 2/2, $0.070, 14 s | ✅ 1/1, $0.151, 19 s | ✅ 2/2, $0.066, 12 s |
-| 32 | [Double payment](#32-double-payment) | Medium | ✅ 1/1, $0.007, 29 s | ✅ 2/2, $0.086, 19 s | ✅ 1/1, $0.197, 30 s | ✅ 2/2, $0.143, 32 s |
+| # | Task | Level | Haiku | Sonnet | Opus | Router v0.2.0 | Router v2 |
+|---|---|---|---:|---:|---:|---:|---:|
+| 01 | [URL slug](#01-url-slug) | Easy | ✅ 1/1, $0.005, 11 s | ✅ 3/3, $0.058, 8 s | ✅ 1/1, $0.195, 8 s | ✅ 2/2, $0.004, 12 s | ✅ 2/2, $0.004, 10 s |
+| 02 | [Pagination bug](#02-pagination-bug) | Easy | ✅ 1/1, $0.004, 8 s | ✅ 3/3, $0.065, 9 s | ✅ 1/1, $0.133, 11 s | ✅ 2/2, $0.057, 9 s | ✅ 2/2, $0.060, 9 s |
+| 03 | [Parse durations](#03-parse-durations) | Easy | ✅ 1/1, $0.007, 23 s | ✅ 3/3, $0.066, 10 s | ✅ 1/1, $0.151, 16 s | ✅ 2/2, $0.062, 12 s | ✅ 2/2, $0.065, 11 s |
+| 04 | [Cache with expiry](#04-cache-with-expiry) | Medium | ✅ 1/1, $0.006, 22 s | ✅ 3/3, $0.077, 15 s | ✅ 1/1, $0.157, 18 s | ✅ 2/2, $0.075, 15 s | ✅ 2/2, $0.074, 15 s |
+| 05 | [Cron next run](#05-cron-next-run) | Medium | ✅ 1/1, $0.011, 130 s | ✅ 3/3, $0.098, 48 s | ✅ 1/1, $0.257, 43 s | ✅ 2/2, $0.089, 72 s | ✅ 2/2, $0.116, 37 s |
+| 06 | [Warehouse race and deadlock](#06-warehouse-race-and-deadlock) | Medium | ✅ 1/1, $0.008, 28 s | ✅ 3/3, $0.112, 47 s | ✅ 1/1, $0.307, 64 s | ✅ 2/2, $0.357, 75 s | ✅ 2/2, $0.121, 31 s |
+| 07 | [Calculator without eval](#07-calculator-without-eval) | Medium | ✅ 1/1, $0.013, 720 s | ✅ 3/3, $0.143, 280 s | ✅ 1/1, $0.276, 46 s | ✅ 2/2, $0.131, 99 s | ✅ 2/2, $0.121, 184 s |
+| 08 | [Job shop scheduler](#08-job-shop-scheduler) | Hard | ✅ 1/1, $0.030, 479 s | ✅ 3/3, $0.277, 459 s | ✅ 1/1, $0.830, 531 s | ✅ 2/2, $0.275, 608 s | ✅ 2/2, $0.232, 518 s |
+| 09 | [Graph planarity](#09-graph-planarity) | Hard | ✅ 1/1, $0.058, 267 s | ✅ 3/3, $0.192, 200 s | ✅ 1/1, $0.518, 104 s | ✅ 2/2, $0.173, 109 s | ✅ 2/2, $0.197, 402 s |
+| 10 | [Weighted matching](#10-weighted-matching) | Hard | ✅ 1/1, $0.038, 161 s | ✅ 3/3, $0.180, 86 s | ✅ 1/1, $0.587, 122 s | ✅ 2/2, $0.098, 94 s | ✅ 2/2, $0.170, 125 s |
+| 11 | [Factor polynomials](#11-factor-polynomials) | Hard | ✅ 4/4, $0.216, 447 s | ⚠️ 3/5, $0.267, 445 s | ✅ 3/3, $0.782, 200 s | ⚠️ 1/2, $0.211, 392 s | ✅ 2/2, $0.228, 84 s |
+| 12 | [Unicode bidirectional text](#12-unicode-bidirectional-text) | Hard | ✅ 1/1, $0.035, 169 s | ✅ 3/3, $0.187, 64 s | ✅ 1/1, $0.643, 150 s | ✅ 2/2, $0.187, 61 s | ✅ 2/2, $0.163, 64 s |
+| 13 | [Shared list bug](#13-shared-list-bug) | Easy | ✅ 1/1, $0.004, 10 s | ✅ 3/3, $0.064, 10 s | ✅ 1/1, $0.122, 10 s | ✅ 2/2, $0.057, 9 s | ✅ 2/2, $0.064, 11 s |
+| 14 | [Word count](#14-word-count) | Easy | ✅ 1/1, $0.005, 15 s | ✅ 3/3, $0.065, 10 s | ✅ 1/1, $0.127, 13 s | ✅ 2/2, $0.061, 11 s | ✅ 2/2, $0.064, 11 s |
+| 15 | [Version ranges](#15-version-ranges) | Medium | ✅ 1/1, $0.029, 137 s | ✅ 3/3, $0.160, 46 s | ✅ 1/1, $0.323, 62 s | ✅ 2/2, $0.153, 46 s | ✅ 2/2, $0.141, 40 s |
+| 16 | [File patterns](#16-file-patterns) | Medium | ✅ 1/1, $0.035, 183 s | ✅ 3/3, $0.222, 82 s | ✅ 1/1, $0.454, 99 s | ✅ 2/2, $0.165, 74 s | ✅ 2/2, $0.189, 74 s |
+| 17 | [CommonMark parser](#17-commonmark-parser) | Very hard | ⚠️ 1/4, $0.335, 609 s | ✅ 5/5, $0.491, 181 s | ✅ 3/3, $1.909, 501 s | ⚠️ 1/2, $0.447, 157 s | ✅ 2/2, $0.432, 158 s |
+| 18 | [SAT solver](#18-sat-solver) | Very hard | ✅ 1/1, $0.029, 855 s | ✅ 3/3, $0.188, 322 s | ✅ 1/1, $1.188, 855 s | ✅ 2/2, $0.160, 388 s | ✅ 2/2, $0.192, 433 s |
+| 19 | [Billing that does not add up](#19-billing-that-does-not-add-up) | Hard | ✅ 1/1, $0.039, 157 s | ✅ 3/3, $0.423, 118 s | ✅ 1/1, $0.883, 137 s | ✅ 2/2, $0.721, 161 s | ✅ 2/2, $0.817, 194 s |
+| 20 | [Crash-safe transactions](#20-crash-safe-transactions) | Hard | ✅ 1/1, $0.050, 235 s | ✅ 3/3, $0.372, 139 s | ✅ 1/1, $0.996, 248 s | ✅ 2/2, $0.804, 246 s | ✅ 2/2, $0.866, 274 s |
+| 21 | [YAML parser](#21-yaml-parser) | Very hard | ❌ 0/1, $0.231, 1501 s | ✅ 3/3, $1.661, 666 s | ✅ 1/1, $3.465, 1170 s | ✅ 2/2, $1.433, 550 s | ✅ 2/2, $1.719, 749 s |
+| 22 | [HTML parser](#22-html-parser) | Very hard | ✅ 1/1, $1.343, 1102 s | ✅ 3/3, $1.197, 472 s | ✅ 1/1, $2.580, 668 s | ✅ 2/2, $1.176, 447 s | ✅ 2/2, $1.403, 553 s |
+| 23 | [JSON Schema validator](#23-json-schema-validator) | Very hard | ✅ 1/1, $0.057, 278 s | ✅ 3/3, $0.339, 116 s | ✅ 1/1, $1.705, 386 s | ✅ 2/2, $0.938, 252 s | ✅ 2/2, $0.282, 103 s |
+| 24 | [JSONPath](#24-jsonpath) | Hard | ✅ 1/1, $0.197, 369 s | ✅ 3/3, $0.361, 125 s | ✅ 1/1, $0.746, 173 s | ✅ 2/2, $0.367, 131 s | ✅ 2/2, $0.346, 126 s |
+| 25 | [Rename a function](#25-rename-a-function) | Easy | ✅ 1/1, $0.005, 14 s | ✅ 3/3, $0.069, 10 s | ✅ 1/1, $0.140, 13 s | ✅ 2/2, $0.066, 10 s | ✅ 2/2, $0.068, 11 s |
+| 26 | [Fix a typo](#26-fix-a-typo) | Easy | ✅ 1/1, $0.003, 5 s | ✅ 3/3, $0.058, 8 s | ✅ 1/1, $0.120, 10 s | ✅ 2/2, $0.003, 5 s | ✅ 2/2, $0.003, 6 s |
+| 27 | [Change two defaults](#27-change-two-defaults) | Easy | ✅ 1/1, $0.004, 7 s | ✅ 3/3, $0.066, 10 s | ✅ 1/1, $0.124, 11 s | ✅ 2/2, $0.003, 7 s | ✅ 2/2, $0.004, 7 s |
+| 28 | [Hints and docstrings](#28-hints-and-docstrings) | Easy | ✅ 1/1, $0.004, 9 s | ✅ 3/3, $0.058, 7 s | ✅ 1/1, $0.111, 10 s | ✅ 2/2, $0.004, 8 s | ✅ 2/2, $0.004, 7 s |
+| 29 | [Merge duplicate contacts](#29-merge-duplicate-contacts) | Medium | ✅ 1/1, $0.006, 20 s | ✅ 3/3, $0.068, 12 s | ✅ 1/1, $0.153, 19 s | ✅ 2/2, $0.062, 12 s | ✅ 2/2, $0.066, 11 s |
+| 30 | [Retry with backoff](#30-retry-with-backoff) | Medium | ✅ 1/1, $0.004, 12 s | ✅ 3/3, $0.084, 18 s | ✅ 1/1, $0.188, 25 s | ✅ 2/2, $0.037, 19 s | ✅ 2/2, $0.070, 13 s |
+| 31 | [Slowest pages report](#31-slowest-pages-report) | Medium | ✅ 1/1, $0.005, 15 s | ✅ 3/3, $0.072, 14 s | ✅ 1/1, $0.151, 19 s | ✅ 2/2, $0.066, 12 s | ✅ 2/2, $0.071, 14 s |
+| 32 | [Double payment](#32-double-payment) | Medium | ✅ 1/1, $0.007, 29 s | ✅ 3/3, $0.082, 17 s | ✅ 1/1, $0.197, 30 s | ✅ 2/2, $0.143, 32 s | ✅ 2/2, $0.254, 47 s |
 
 **Totals**
 
 | Setup | Solved, on average | Total cost | Total time | Runs |
 |---|---:|---:|---:|---:|
 | Always Haiku | 30.2 of 32 | $2.82 | 134 min | 38 |
-| Always Sonnet | 31.8 of 32 | $7.68 | 68 min | 68 |
+| Always Sonnet | 31.6 of 32 | $7.82 | 68 min | 100 |
 | Always Opus | 32.0 of 32 | $20.52 | 96 min | 36 |
-| **Learned router** | 31.0 of 32 | $8.58 | 69 min | 64 |
+| Router v0.2.0 | 31.0 of 32 | $8.58 | 69 min | 64 |
+| **Router v2** | 32.0 of 32 | $8.60 | 72 min | 64 |
 
 Tasks we ran more than once are averaged first. Costs are list-price estimates. The two earlier routers, on
 the first 18 tasks: scoring prompts from 0 to 1 solved 18 for $9.11, and starting on Haiku solved 17 for $0.73.
@@ -64,6 +65,10 @@ the first 18 tasks: scoring prompts from 0 to 1 solved 18 for $9.11, and startin
   the limit still passes if the code it left behind is correct.
 - **The learned router started with an empty memory**, and kept it for both passes. In the second pass it had
   already seen every prompt.
+- **Router v2 ran later**, twice, each time from an empty memory. One fresh Sonnet pass ran side by side with the first: v2 solved
+  32 for $8.62, Sonnet solved 31 for $8.10.
+- **One v2 pass is left out of the table.** It used an earlier wording of the risk question, solved 32 and cost $10.29. Two of
+  the tasks in it (04 and 21) helped us fix that wording, so part of v2's lower cost comes from having seen them.
 - **We repeated tasks 11 and 17** on each model, because the router missed them once.
 - **Times are rough.** The first single-model runs of tasks 1 to 18 shared a laptop that overheated.
 - After these runs we fixed several bugs that an independent code review found, mostly in how outcomes are
@@ -355,7 +360,7 @@ python benchmarks/summary.py --tasks       # free: the tables above, from our re
 python benchmarks/tasks.py results.jsonl --tasks 01,02 --modes haiku,router_learned
 ```
 
-The first 18 tasks on all setups cost us about $22 of Claude usage, and everything since about $57. The runner does three at
+The first 18 tasks on all setups cost us about $22 of Claude usage, and everything since about $94. The runner does three at
 a time and continues where it stopped.
 
 Some tasks use public test suites. Sources and licences are in

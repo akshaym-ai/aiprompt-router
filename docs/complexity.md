@@ -28,10 +28,10 @@ results to pick a Claude model.
 | **Model** | `gemma4:e4b` | `embeddinggemma` |
 | **Question it answers** | What kind of work is this? | What is this work about? |
 | **It reads** | The text you typed | The same text |
-| **It returns** | Three labels: kind, size, risky | 128 numbers that describe the topic |
+| **It returns** | Three labels: kind, size, and what a mistake could harm | 128 numbers that describe the topic |
 | **Used for** | Whether to choose again, how much a mistake would cost, whether Opus should review | Finding similar past tasks |
 | **It runs** | On every prompt you type | Only when the router has to choose a model for new work |
-| **Time** | About 0.1 s | About 0.01 s |
+| **Time** | About 0.2 s | About 0.01 s |
 
 Neither sees your files, Claude's answers or the earlier chat. If you paste something very long, the judge gets the start and the
 end, and the memory finder gets the start (6,000 characters each).
@@ -53,7 +53,8 @@ flowchart TD
     C -.->|"did it work?"| M
 ```
 
-1. **The judge labels the prompt.** If you said "go ahead", or that something is wrong, the router already knows what to do and the
+1. **The judge labels the prompt.** It answers two short questions: what kind and size of work is this, and does it touch money, access,
+   stored data, live systems, or none of them? Naming the area matters: asked only "is it risky?", it often said yes to work that was just hard. If you said "go ahead", or that something is wrong, the router already knows what to do and the
    memory finder is not needed.
 2. **For new work, the memory finder turns the prompt into 128 numbers.** Prompts about similar things get similar numbers.
 3. **The router compares those numbers with past tasks**, and sees which models did well on the closest ones. This is plain
@@ -68,8 +69,8 @@ Real answers from both models:
 
 | You type | The judge says | Closeness to "add refunds to the payment service" |
 |---|---|---:|
-| add refunds to the payment service | new, normal, risky | |
-| fix the bug where customers are charged twice | complaint, normal, risky | 0.68 |
+| add refunds to the payment service | new, normal, risky (money) | |
+| fix the bug where customers are charged twice | new, normal, risky (money) | 0.68 |
 | fix the typo in the readme title | new, small, not risky | 0.46 |
 | change the button colour to blue | new, small, not risky | 0.37 |
 
@@ -77,8 +78,8 @@ Real answers from both models:
 - **The memory finder alone** sees that those two are related, but not that either is risky.
 - **Together:** "this is risky, and here is how each model did on similar work".
 
-The second row also shows a mistake. A bug report can sound like a complaint. In the middle of a chat that moves you up one model;
-as the first message it is treated as new work.
+The second row used to be taken for a complaint about the last answer. The judge now gets most bug reports right: 21 of 24 on fresh
+prompts.
 
 ### How the router picks
 

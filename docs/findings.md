@@ -13,10 +13,10 @@ Everything we tried, including what did not work. Costs are estimated from list 
 
 ## In short
 
-1. **The learned router costs 58% less than always using Opus** and is about a quarter faster. It solved
-   30 of 32 tasks in the first pass and 32 of 32 in the second.
-2. **On these tasks, plain Sonnet 5.6 did slightly better and cost about 10% less.** The router pays
-   extra for Opus reviews of risky work. The two misses that separate them look like chance.
+1. **The router costs 58% less than always using Opus** and is about a quarter faster. The current version solved all 32
+   tasks in both passes.
+2. **Against plain Sonnet 5.6 it is about even.** It solved slightly more (32.0 against 31.6) and cost about 10% more, all of it for
+   Opus reviews of risky work. The gap in tasks solved could be chance.
 3. **So why route?** Because "Sonnet is enough" is true today, for these tasks. When some work needs Opus, or a
    model gets worse, a fixed choice does not notice. In simulation the router did. We have not yet seen
    that happen on real work.
@@ -32,27 +32,32 @@ Tasks we ran more than once are averaged first, so they do not count more.
 | Setup | Solved, on average | Total cost | Total time | Runs |
 |---|---:|---:|---:|---:|
 | Always Haiku | 30.2 of 32 | $2.82 | 134 min | 38 |
-| Always Sonnet | 31.8 of 32 | $7.68 | 68 min | 68 |
+| Always Sonnet | 31.6 of 32 | $7.82 | 68 min | 100 |
 | Always Opus | 32.0 of 32 | $20.52 | 96 min | 36 |
-| **Learned router** | 31.0 of 32 | $8.58 | 69 min | 64 |
+| Router v0.2.0 | 31.0 of 32 | $8.58 | 69 min | 64 |
+| **Router v2** | 32.0 of 32 | $8.60 | 72 min | 64 |
 
 Every task and result is in [the benchmark](benchmarks.md).
 
-**How the router split 64 runs:** 45 on Sonnet alone, 10 on Haiku alone, and 9 on Sonnet with an Opus review.
+**How v0.2.0 split its 64 runs:** 45 on Sonnet alone, 10 on Haiku alone, and 9 on Sonnet with an Opus review.
 It never started a task on Opus, because nothing here showed that it should.
 
-**The two misses** were both on Sonnet, in the first pass: one wrong example out of 652 in the CommonMark
+**v2 solved all 64.** It used Sonnet alone for 50 runs, Haiku alone for 8, and Sonnet with an Opus review for 6: the same three tasks
+in both passes, two about money and one about saved data. Those reviews cost about $0.97 a pass. Without them v2 would have cost
+about $7.64, a little less than Sonnet.
+
+**v0.2.0's two misses** were both on Sonnet, in the first pass: one wrong example out of 652 in the CommonMark
 parser, and one polynomial solver that ran out of time. We repeated those two tasks on each model alone:
 
 | Task | Haiku | Sonnet | Opus |
 |---|---:|---:|---:|
-| 11 Factor polynomials | 4 of 4 | 3 of 4 | 3 of 3 |
+| 11 Factor polynomials | 4 of 4 | 3 of 5 | 3 of 3 |
 | 17 CommonMark parser | 1 of 4 | 4 of 4 | 3 of 3 |
 
 Sonnet sometimes misses on its own, so this was chance as much as routing. One run per task is not enough to
 judge hard work, and our first benchmark made that mistake.
 
-**The Opus reviews** cost $3.27 of the router's $17.17. In four of the five reviews we read, Opus reported and
+**The Opus reviews** cost $3.27 of v0.2.0's $17.17. In four of the five reviews we read, Opus reported and
 fixed something our hidden tests do not check, such as a warehouse function that changed stock without
 taking the lock. We did not confirm each fix ourselves.
 
@@ -82,7 +87,7 @@ We built five versions. Each one fixed a problem we found in the one before.
 | 2. `start_cheap` | Start on Haiku, move up when something breaks | Very cheap | Missed a mistake that nobody noticed |
 | 3. Opus plans | Opus makes the plan, Sonnet writes the code | Solved the task | Cost more than Opus alone |
 | 4. `build_review` | Sonnet writes the code, Opus checks it | Solved the task for less than Opus alone | Still a fixed rule, so it could not learn |
-| 5. `learned` (now) | Look at what worked before and pick the best value | 58% cheaper than always Opus | Has not beaten plain Sonnet yet |
+| 5. `learned` (now) | Look at what worked before and pick the best value | 58% cheaper than always Opus | About even with plain Sonnet |
 
 ### 1. Rate how hard the prompt sounds
 
@@ -149,8 +154,35 @@ lowest total wins. Now Opus has to be worth its price.
 **What works now:** on our 32 tasks it cost 58% less than always using Opus and was about a quarter faster. It really mixes
 models, and moves up when one struggles.
 
-**What still doesn't work:** it has not beaten plain Sonnet. It learns the wrong thing when nobody notices a mistake. And while it
-is new, one complaint can send everything to Opus. [What we plan to do about it](roadmap.md#what-to-improve-in-order).
+**What still doesn't work:** it is only about even with plain Sonnet, and it learns the wrong thing when nobody notices
+a mistake. [What we plan to do about it](roadmap.md#what-to-improve-in-order).
+
+### v2: fixing the learned router
+
+Three problems showed up after v0.2.0. None was visible in the first benchmark, because it had no complaints in it and we had
+checked the judge mostly on prompts we already knew.
+
+| Problem | v0.2.0 | v2 |
+|---|---:|---:|
+| Next 300 normal tasks sent to Opus after one early complaint (Sonnet was fine) | 98% | 4% |
+| Bug reports taken for complaints, 24 fresh prompts | 21 | 3 |
+| Risky work found, 28 fresh prompts | 15 | 25 |
+| Harmless work called risky, 28 fresh prompts | 0 | 0 |
+
+- **One complaint changed everything.** The router's starting averages counted as much as 10 tasks, so one failure outweighed them.
+  Now they count as much as 60.
+- **"Fix the bug where customers are charged twice" was taken for a complaint about the last answer.** The judge is now told that a
+  bug in your product is new work.
+- **The judge mixed up hard and risky.** It is now asked a second question: does this work touch money, access, stored data, live
+  systems, or none of them? That adds under 0.1 s.
+
+**What we tried for v2 and dropped:**
+
+| Idea | Result |
+|---|---|
+| Decide about the review from the finished code, not the prompt | Found 11 of 12 risky changes, but also flagged a thumbnail cache, a guide to deploying and a Markdown parser |
+| Ask "what is the worst that could happen?" | Called far too much risky, even "what's the default port for redis" |
+| Let one model's results also count for the others | Cured the overreaction, but made routing worse overall |
 
 ## What makes the learned router work
 
@@ -168,7 +200,7 @@ How it chooses is in the [model choice guide](complexity.md#learned). These deta
   extra before any work is done.
 - **Let old results fade.** Models and code change.
 
-A decision takes about 0.1 s, nearly all of it the judge. The learning part takes 16 ms with 5,000 past tasks.
+A decision takes about 0.2 s, nearly all of it the judge. The learning part takes 16 ms with 5,000 past tasks.
 
 **It does climb.** In a staged session (`python benchmarks/move_up.py`), two complaints moved one chat from Haiku to
 Sonnet to Opus, and the next small question went back to Haiku. All of it was remembered.
@@ -184,15 +216,15 @@ per minute, plus $5 for a wrong answer on ordinary work (less for small work, mo
 
 | World | Haiku | Sonnet | Opus | Fixed rule | **Learned** | Perfect |
 |---|---:|---:|---:|---:|---:|---:|
-| Haiku is strong | $0.81 | $0.56 | $0.97 | $0.55 | **$0.59** | $0.53 |
-| Sonnet is enough | $2.03 | $0.72 | $1.14 | $0.73 | **$0.84** | $0.70 |
-| Some work needs Opus | $2.94 | $1.41 | $1.21 | $1.45 | **$1.27** | $0.85 |
-| Sonnet gets worse halfway | $3.00 | $1.46 | $1.21 | $1.51 | **$1.30** | $0.87 |
+| Haiku is strong | $0.81 | $0.56 | $0.97 | $0.55 | **$0.58** | $0.53 |
+| Sonnet is enough | $2.03 | $0.72 | $1.14 | $0.73 | **$0.82** | $0.70 |
+| Some work needs Opus | $2.94 | $1.41 | $1.21 | $1.45 | **$1.28** | $0.85 |
+| Sonnet gets worse halfway | $3.00 | $1.46 | $1.21 | $1.51 | **$1.31** | $0.87 |
 | **Average** | $2.20 | $1.04 | $1.13 | $1.06 | **$1.00** | $0.74 |
 
 - **The router was never the best in any one world, and had the best average.** You do not know which world you are
   in, and that is what it is for. The lead over Sonnet is only about 4%.
-- **It moved to where the work was.** It used Opus for 4% of tasks in the first world and 41% in the last.
+- **It moved to where the work was.** It used Opus for 6% of tasks in the first world and 29% in the last.
 - **There is a lot of room left.** "Perfect" knows every hidden rate, so nobody can reach it, but the gap
   is large. The limit is how much a prompt's wording tells you, not the maths.
 

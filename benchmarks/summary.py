@@ -12,9 +12,10 @@ HERE = Path(__file__).parent
 FILES = [
     "tasks-2026-12-26", "fresh-2026-12-26", "long-2026-12-27", "suites-2026-12-27", "everyday-2026-12-27",
     "learned-2026-12-27", "learned-pass2-2026-12-27", "sonnet-pass2-2026-12-27",
-    "repeats-2026-12-27", "repeats-opus-2026-12-27",
+    "repeats-2026-12-27", "repeats-opus-2026-12-27", "v2-pass2-2026-12-28", "v2-pass3-2026-12-28",
 ]
-MODES = {"haiku": "Always Haiku", "sonnet": "Always Sonnet", "opus": "Always Opus", "router_learned": "Learned router"}
+# Left out: v2-2026-12-28, a pass with an earlier wording of the risk question.
+MODES = {"haiku": "Always Haiku", "sonnet": "Always Sonnet", "opus": "Always Opus", "router_learned": "Router v0.2.0", "router_v2": "**Router v2**"}
 
 
 def main() -> None:
@@ -23,6 +24,8 @@ def main() -> None:
         path = HERE / f"results/{name}.jsonl"
         for line in path.read_text().splitlines() if path.exists() else []:
             r = json.loads(line)
+            if name.startswith("v2-") and r["mode"] == "router_learned":
+                r["mode"] = "router_v2"
             if r["mode"] in MODES and not r.get("out_of_money"):
                 runs[r["task"], r["mode"]].append(r)
     tasks = sorted({t for t, _ in runs})

@@ -1,18 +1,18 @@
 # Where it stands, and what is next
 
-**In one line:** it works, it clearly saves money against always using Opus, and it has
-not yet shown that it beats always using Sonnet.
+**In one line:** it works, it clearly saves money against always using Opus, and it is
+about even with always using Sonnet.
 
 ## Where it stands
 
 | Claim | Evidence | How sure are we? |
 |---|---|---|
-| Cheaper than always Opus | 58% less on 32 real tasks, 31.0 solved against 32.0 | Good, for tasks like these |
-| Faster than always Opus | 69 minutes against 96 | Fair. Times were noisy |
-| Better than always Sonnet | **Not shown.** 31.0 solved for $8.58, against 31.8 for $7.68 | No |
+| Cheaper than always Opus | 58% less on 32 real tasks, 32.0 solved by both | Good, for tasks like these |
+| Faster than always Opus | 72 minutes against 96 | Fair. Times were noisy |
+| Better than always Sonnet | 32.0 solved for $8.60, against 31.6 for $7.82. The gap could be chance | Not shown |
 | Adapts when models or work change | Simulation only, about 4% better than Sonnet on average | Weak |
 | Moves up when a model struggles | Staged sessions went from Haiku to Sonnet to Opus | Good |
-| Local judging is good enough | 162 labelled prompts, 16 models | Good, though the labels are ours |
+| Local judging is good enough | 162 labelled prompts on 16 models, then 124 fresh ones | Good, though the labels are ours |
 | Opus reviews catch real problems | 4 of 5 reviews read reported a fix our tests did not cover | Weak. We did not confirm each one |
 
 **Should you use it?**
@@ -20,15 +20,15 @@ not yet shown that it beats always using Sonnet.
 - **You mostly use Opus, or a pricier model such as Fable or Mythos:** yes, try it. This is where it saves money. We
   measured the saving against Opus only. Fable's list price is twice as high, so there is more to save, but
   we have not compared quality.
-- **You mostly use Sonnet:** do not expect savings yet. You would get Opus reviews on risky work.
+- **You mostly use Sonnet:** do not expect savings. You pay about 10% more, and get Opus reviews on risky work.
 - **You only care about the lowest price:** Haiku did very well on small and ordinary tasks.
 
 ## How it is tested
 
 | Kind | What it covers | Cost to run |
 |---|---|---|
-| 178 automated tests | Choosing, learning, moving up, reviews, privacy, logins, broken files, outages, setup, and the examples in these docs | Free, seconds |
-| [32 coding tasks](benchmarks.md) | Real Claude Code sessions checked by hidden tests | About $57 of usage for the last round |
+| 187 automated tests | Choosing, learning, moving up, reviews, privacy, logins, broken files, outages, setup, and the examples in these docs | Free, seconds |
+| [32 coding tasks](benchmarks.md) | Real Claude Code sessions checked by hidden tests | About $8 of usage per pass |
 | [Simulation](findings.md#the-simulation) | 3,000 tasks in worlds where different models are best | Free |
 | [Judge comparison](judges.md) | Size, risk, speed and memory of local models | Free, but large downloads |
 | Staged sessions | Moving up and back down in one real chat | Under a dollar |
@@ -61,8 +61,8 @@ The router only learns what it can see. Ideas:
 
 ### 3. Spend less on reviews
 
-Reviews were $3.27 of the router's $17.17. The local judge also calls some hard but harmless work risky, 21 times in
-108 prompts.
+Reviews are the whole price gap to Sonnet: about $0.97 of $8.60 a pass. v2 stopped reviewing work that was only hard. Next idea: let a fresh
+Sonnet do some of the reviews, at half the price, if it finds the same mistakes.
 
 **Done when** the router costs no more than plain Sonnet on our tasks and still reviews every risky one.
 
@@ -75,7 +75,7 @@ codebases and long chats.
 
 ### 5. Learn faster
 
-**Fix first: it overreacts while it is new.** With no history, one complaint sends all normal work to Opus, and it stays there.
+v2 no longer overreacts to one early complaint, but three in a row on a new install still send everything to Opus.
 [Details](design.md#how-much-does-it-remember-and-why).
 
 The simulation shows a lot of room: $1.00 per task against a perfect $0.74. Ideas: look at the project as well as

@@ -37,14 +37,29 @@ What we noticed:
 
 - **Bigger is not better.** qwen3:4b sized prompts better than the 9B and 8B models.
 - **Below about 2B, models fail in odd ways.** gemma3:1b called everything risky.
-- **Gemma confuses "hard" with "risky".** All 21 of its false alarms were complex work, such as "implement
-  raft". Each one can cost an extra Opus review. We tried two clearer wordings, and neither helped
-  without losing something else.
+- **Gemma confuses "hard" with "risky".** Its false alarms were all complex work, such as "implement raft". Some were risky after
+  all, such as splitting data between tenants. [We now ask about risk separately](#risk-is-now-its-own-question).
 - **gemma4:e2b hung for a minute on one prompt**, and once hung for longer. We would not use it.
 - **Embedding models alone are not good judges.** They answer in about 25 ms but got only 60 to 74 of
   108 sizes right, and called complex work small.
 
 The labels are our opinion, and we picked the winner on the same prompts. Treat gaps of two or three as a tie.
+
+## Risk is now its own question
+
+The table above is from before v2. Its "18 of 18 risky" was too kind: on fresh prompts the old question found only about half. The
+router now asks which area the work touches. These are fresh prompts, written before the wording was tested on them:
+
+| | Old question, Gemma | **Now, `gemma4:e4b`** | Now, `qwen3:4b` |
+|---|---:|---:|---:|
+| Risky work found | 15 of 28 | **25 of 28** | 23 of 28 |
+| Harmless work called risky | 0 of 28 | 0 of 28 | 0 of 28 |
+| Bug reports taken for complaints | 21 of 24 | **3 of 24** | 0 of 24 |
+| Complaints noticed | 23 of 24 | **23 of 24** | 16 of 24 |
+| Typical delay | about 110 ms | about 140 ms | 359 ms |
+
+Half of the risky and harmless prompts, and two thirds of the others, were seen once or used while improving the wording, so expect
+slightly worse on your own. `qwen3:4b` is now nearly as good at spotting risk, but it misses a third of complaints.
 
 ## The embedding model
 
@@ -83,6 +98,7 @@ matter more. The simulation does not include risk.
 python benchmarks/judges.py results.jsonl gemma4:e4b qwen3:4b    # downloads, tests, deletes again
 python benchmarks/judge_report.py results.jsonl                  # the table above
 python benchmarks/embeddings.py embeddinggemma
+python benchmarks/judge_check.py                                 # the questions the router asks now
 ```
 
 Models you already have are never deleted.
