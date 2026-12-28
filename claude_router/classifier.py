@@ -130,7 +130,7 @@ area:
 - "access": passwords, logins, tokens, permissions, or who can see or do what
 - "stored data": deleting, moving, migrating or restoring real saved data, or keeping it safe on disk
 - "live systems": deploying, releasing, or changing production servers and networks
-- "none": anything else, including questions, algorithms, parsers, validators, interfaces, tests, wording and refactors"""
+- "none": anything else, including reading or parsing files and formats, in-memory caches, questions, algorithms, parsers, validators, interfaces, tests, wording and refactors"""
 
 # The small model misses some risky requests, so these words count as well.
 _RISKY_WORDS = re.compile(

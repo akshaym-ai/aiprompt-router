@@ -2,8 +2,8 @@
 
     python benchmarks/judge_check.py
 
-Unlike judges.py, this asks exactly what the router asks. judge_prompts_3.json was used while improving the
-wording. judge_prompts_4.json was written before the final wording was chosen, and used only to check it.
+Unlike judges.py, this asks exactly what the router asks. judge_prompts_3 and 4 were used while improving the wording.
+judge_prompts_5.json was written before the last change to it, and used only to check it.
 """
 
 import asyncio
@@ -19,7 +19,7 @@ from claude_router.config import Config
 async def main() -> None:
     cfg, times = Config(), []
     async with httpx.AsyncClient() as http:
-        for name in ("judge_prompts_3", "judge_prompts_4"):
+        for name in ("judge_prompts_3", "judge_prompts_4", "judge_prompts_5"):
             print(name)
             for label, texts in json.loads((Path(__file__).parent / f"{name}.json").read_text()).items():
                 found = [await classify(t, cfg, http) for t in texts]
