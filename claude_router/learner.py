@@ -25,13 +25,14 @@ from pathlib import Path
 DIMENSIONS = 128  # EmbeddingGemma is trained so that a prefix of its vector still works
 MAX_EXAMPLES = 5000
 
-# Starting beliefs, held weakly (PRIOR_STRENGTH examples' worth): cheapest model first.
+# Starting beliefs, worth PRIOR_STRENGTH examples: cheapest model first.
+# Much weaker, and one early complaint sends everything to the strongest model, where it then stays.
 PRIOR = {
     "small": (0.95, 0.98, 0.99, 0.99),
     "normal": (0.85, 0.96, 0.97, 0.98),
     "complex": (0.70, 0.93, 0.95, 0.96),
 }
-PRIOR_STRENGTH = 10.0
+PRIOR_STRENGTH = 60.0
 # Dollars and seconds per task: averages from our benchmarks, cheapest model first.
 USAGE = {
     "small": ((0.005, 11), (0.064, 8), (0.145, 11), (0.29, 14)),

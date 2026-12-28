@@ -305,6 +305,70 @@ def test_hooks_ignore_web_pages(world):
     assert len(respx.calls) == before
 
 
+def test_one_early_complaint_does_not_send_everything_to_the_strongest():
+    learner = Learner(explore=0)
+    before = learner.choose(A, "normal", 3).level
+    learner.add(Example(A, "normal", before, 0.0, 1.0))
+    assert learner.choose(B, "normal", 3).level == before < 2
+
+
+def test_repeated_failures_still_move_work_up():
+    learner = Learner(explore=0)
+    for _ in range(6):
+        learner.add(Example(A, "normal", 1, 0.0, 1.0))
+    assert learner.choose(A, "normal", 3).level == 2
+
+
+def judged(cfg, answer, area, text="do the work", status=200):
+    """What the router concludes when the judge and the risk question answer like this."""
+    import asyncio
+
+    from claude_router.classifier import classify
+
+    def reply(request):
+        if b'"area"' in request.content:
+            return httpx.Response(status, json={"message": {"content": json.dumps({"area": area})}})
+        return httpx.Response(200, json={"message": {"content": json.dumps(answer)}})
+
+    with respx.mock:
+        route = respx.post("http://ollama.test/api/chat").mock(side_effect=reply)
+        return asyncio.run(classify(text, replace(cfg, strategy="learned"))), route.call_count
+
+
+@pytest.mark.parametrize("said,area,text,status,risky", [
+    (True, "none", "write a parser", 200, False),  # hard is not risky
+    (False, "money", "round payroll hours", 200, True),
+    (False, "none", "change the refund page", 200, True),  # the word list still counts
+    (True, "none", "x", 500, True),  # no second answer: the first one stands
+    (True, "nonsense", "x", 200, True),
+])
+def test_risk_comes_from_the_area_the_work_touches(cfg, said, area, text, status, risky):
+    result, _ = judged(cfg, {"kind": "new", "size": "normal", "risky": said}, area, text, status)
+    assert result.ok and result.risky is risky
+
+
+def test_carrying_on_is_not_asked_about_risk(cfg):
+    assert judged(cfg, {"kind": "continue", "size": "small", "risky": False}, "money")[1] == 1
+
+
+def test_a_retry_of_risky_work_is_still_reviewed(world, tmp_path):
+    cfg, _, up, verdict = world
+    edit = [{"role": "assistant", "content": [{"type": "tool_use", "id": "e", "name": "Edit", "input": {}}]},
+            {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "e", "content": "ok"}]}]
+    # With a reviewer above Opus, the retry on Opus still needs a review.
+    cfg = replace(cfg, models={**cfg.models, "fable": "latest"}, reviewer="fable", learning_path=str(tmp_path / "r.db"))
+    with TestClient(create_app(cfg)) as client:
+        verdict.update(risky=True, size="complex")
+        start = {"role": "user", "content": "one"}
+        assert ask(client, up, [start]) == SONNET
+        verdict.update(kind="complaint", risky=False)  # the complaint itself does not sound risky
+        again = {"role": "user", "content": "still broken"}
+        assert ask(client, up, [start, again], "p2") == OPUS
+        ask(client, up, [start, again, *edit], "p2")
+        reply = client.post("/claude-router/hook", json={"session_id": "s", "hook_event_name": "Stop"})
+        assert "claude-router review" in reply.text
+
+
 def test_no_prompt_text_is_stored(world):
     cfg, client, up, _ = world
     ask(client, up, [{"role": "user", "content": "secret plan zebra"}])

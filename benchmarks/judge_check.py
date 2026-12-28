@@ -1,0 +1,32 @@
+"""How well the router's own judge finds risky work and tells bug reports from complaints. Free; needs only Ollama.
+
+    python benchmarks/judge_check.py
+
+Unlike judges.py, this asks exactly what the router asks. judge_prompts_3.json was used while improving the
+wording. judge_prompts_4.json was written before the final wording was chosen, and used only to check it.
+"""
+
+import asyncio
+import json
+from pathlib import Path
+
+import httpx
+
+from claude_router.classifier import classify
+from claude_router.config import Config
+
+
+async def main() -> None:
+    cfg, times = Config(), []
+    async with httpx.AsyncClient() as http:
+        for name in ("judge_prompts_3", "judge_prompts_4"):
+            print(name)
+            for label, texts in json.loads((Path(__file__).parent / f"{name}.json").read_text()).items():
+                found = [await classify(t, cfg, http) for t in texts]
+                times += [r.latency_ms for r in found]
+                print(f"  {label:16}{len(found):3} prompts: {sum(r.risky for r in found):3} risky,"
+                      f" {sum(r.kind == 'complaint' for r in found):3} complaints, {sum(not r.ok for r in found)} failed")
+    print(f"typical {sorted(times)[len(times) // 2]} ms")
+
+
+asyncio.run(main())

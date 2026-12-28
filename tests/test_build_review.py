@@ -187,7 +187,7 @@ def test_prompt_is_judged_once(play):
 
 
 def play_calls(session):
-    return sum(c.request.url.path == "/api/chat" for c in respx.calls)
+    return sum(c.request.url.path == "/api/chat" and b'"kind"' in c.request.content for c in respx.calls)
 
 
 def test_hook_ignores_junk_and_other_strategies(play, cfg):

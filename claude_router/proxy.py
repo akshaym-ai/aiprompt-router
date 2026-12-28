@@ -287,7 +287,8 @@ def create_app(cfg: Config | None = None) -> Starlette:
             if learner and result.ok:
                 if result.kind == "complaint" and conversation.task:
                     remember(conversation, 0.0, 1.0, "complaint")
-                    task = conversation.task  # the same work, another try
+                    task = conversation.task  # the same work, another try, and just as risky
+                    result = replace(result, risky=result.risky or bool(task["risky"]))
                 elif result.kind != "continue" or not conversation.model:
                     if conversation.task and "signal" not in conversation.task:
                         remember_finished(conversation)

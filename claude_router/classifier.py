@@ -15,7 +15,7 @@ from __future__ import annotations
 import json
 import re
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import httpx
 
@@ -96,9 +96,9 @@ _JUDGE_SCHEMA = {
 _JUDGE_PROMPT = """Sort a message sent to a coding assistant. Reply with JSON only.
 
 kind:
-- "new": names a task or asks a question of its own
+- "new": names a task or asks a question of its own. A bug report is "new": it says what is wrong in the product, not in your last answer
 - "continue": agrees, answers, or says carry on, with no task of its own
-- "complaint": says the last attempt is wrong, broken or not wanted
+- "complaint": says the assistant's own last attempt is wrong, broken or not wanted ("still broken", "you missed one")
 
 size of the work:
 - "small": a question, or a quick edit in one place
@@ -111,6 +111,26 @@ If you are unsure between two sizes, pick the larger one.
 
 Message:
 {text}"""
+
+# Asked on its own: the judge often calls hard work risky, and naming an area keeps it honest.
+_AREAS = ("money", "access", "stored data", "live systems", "none")
+_AREA_SCHEMA = {
+    "type": "object",
+    "properties": {"area": {"type": "string", "enum": list(_AREAS)}},
+    "required": ["area"],
+}
+_AREA_PROMPT = """A coding assistant was asked to do this work:
+
+{text}
+
+Which of these does the work directly change? Reply with JSON only.
+
+area:
+- "money": what people are charged, paid, refunded, owed or taxed
+- "access": passwords, logins, tokens, permissions, or who can see or do what
+- "stored data": deleting, moving, migrating or restoring real saved data, or keeping it safe on disk
+- "live systems": deploying, releasing, or changing production servers and networks
+- "none": anything else, including questions, algorithms, parsers, validators, interfaces, tests, wording and refactors"""
 
 # The small model misses some risky requests, so these words count as well.
 _RISKY_WORDS = re.compile(
@@ -144,6 +164,7 @@ class ClassifierResult:
     pick: str | None = None  # model chosen by the learner
     pick_reason: str = ""
     risky: bool = False
+    area: str | None = None  # what risky work could harm
     broad: bool = False
     issues: list[str] = field(default_factory=list)
     suggested_rewrite: str | None = None
@@ -158,6 +179,7 @@ class ClassifierResult:
             "kind": self.kind,
             "size": self.size,
             "risky": self.risky,
+            "area": self.area,
             "broad": self.broad,
             "complexity": self.complexity,
             "quality": self.quality,
@@ -325,8 +347,25 @@ async def classify(text: str, cfg: Config, client: httpx.AsyncClient | None = No
         # skewed scores (a normal coding task fell from 0.7 to 0.2 after a hard one).
         return await _ask(text, cfg, client, _PROMPT_TEMPLATE, _coerce)
     if cfg.strategy in ("learned", "build_review"):
-        return await _ask(text, cfg, client, _JUDGE_PROMPT, _coerce_triage(text), _JUDGE_SCHEMA)
+        result = await _ask(text, cfg, client, _JUDGE_PROMPT, _coerce_triage(text), _JUDGE_SCHEMA)
+        return await _check_risk(result, text, cfg, client) if result.ok and result.kind != "continue" else result
     return await _ask(text, cfg, client, _TRIAGE_TEMPLATE, _coerce_triage(text))
+
+
+async def _check_risk(
+    result: ClassifierResult, text: str, cfg: Config, client: httpx.AsyncClient | None
+) -> ClassifierResult:
+    """Replace the judge's yes or no about risk with the area the work touches. If that fails, its yes or no stands."""
+    def parse(payload: dict, raw: str, latency_ms: int, truncated: bool) -> ClassifierResult:
+        area = payload.get("area")
+        return ClassifierResult(ok=area in _AREAS, area=area, latency_ms=latency_ms)
+
+    found = await _ask(text, cfg, client, _AREA_PROMPT, parse, _AREA_SCHEMA)
+    if not found.ok:
+        return result
+    risky = found.area != "none" or bool(_RISKY_WORDS.search(text))
+    return replace(result, risky=risky, area=found.area if found.area != "none" else None,
+                   latency_ms=result.latency_ms + found.latency_ms)
 
 
 async def embed(text: str, cfg: Config, client: httpx.AsyncClient) -> list[float]:
