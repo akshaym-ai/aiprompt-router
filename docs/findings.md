@@ -35,15 +35,15 @@ Tasks we ran more than once are averaged first, so they do not count more.
 | Always Sonnet | 31.6 of 32 | $7.82 | 68 min | 100 |
 | Always Opus | 32.0 of 32 | $20.52 | 96 min | 36 |
 | Router v0.2.0 | 31.0 of 32 | $8.58 | 69 min | 64 |
-| **Router v2** | 32.0 of 32 | $8.60 | 72 min | 64 |
+| **Router v0.3.0** | 32.0 of 32 | $8.60 | 72 min | 64 |
 
 Every task and result is in [the benchmark](benchmarks.md).
 
 **How v0.2.0 split its 64 runs:** 45 on Sonnet alone, 10 on Haiku alone, and 9 on Sonnet with an Opus review.
 It never started a task on Opus, because nothing here showed that it should.
 
-**v2 solved all 64.** It used Sonnet alone for 50 runs, Haiku alone for 8, and Sonnet with an Opus review for 6: the same three tasks
-in both passes, two about money and one about saved data. Those reviews cost about $0.97 a pass. Without them v2 would have cost
+**v0.3.0 solved all 64.** It used Sonnet alone for 50 runs, Haiku alone for 8, and Sonnet with an Opus review for 6: the same three tasks
+in both passes, two about money and one about saved data. Those reviews cost about $0.97 a pass. Without them v0.3.0 would have cost
 about $7.64, a little less than Sonnet.
 
 **v0.2.0's two misses** were both on Sonnet, in the first pass: one wrong example out of 652 in the CommonMark
@@ -157,12 +157,12 @@ models, and moves up when one struggles.
 **What still doesn't work:** it is only about even with plain Sonnet, and it learns the wrong thing when nobody notices
 a mistake. [What we plan to do about it](roadmap.md#what-to-improve-in-order).
 
-### v2: fixing the learned router
+### v0.3.0: fixing the learned router
 
 Three problems showed up after v0.2.0. None was visible in the first benchmark, because it had no complaints in it and we had
 checked the judge mostly on prompts we already knew.
 
-| Problem | v0.2.0 | v2 |
+| Problem | v0.2.0 | v0.3.0 |
 |---|---:|---:|
 | Next 300 normal tasks sent to Opus after one early complaint (Sonnet was fine) | 98% | 4% |
 | Bug reports taken for complaints, 24 fresh prompts | 21 | 3 |
@@ -176,7 +176,7 @@ checked the judge mostly on prompts we already knew.
 - **The judge mixed up hard and risky.** It is now asked a second question: does this work touch money, access, stored data, live
   systems, or none of them? That adds under 0.1 s.
 
-**What we tried for v2 and dropped:**
+**What we tried for v0.3.0 and dropped:**
 
 | Idea | Result |
 |---|---|

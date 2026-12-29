@@ -47,7 +47,7 @@ The labels are our opinion, and we picked the winner on the same prompts. Treat 
 
 ## Risk is now its own question
 
-The table above is from before v2. Its "18 of 18 risky" was too kind: on fresh prompts the old question found only about half. The
+The table above is from before v0.3.0. Its "18 of 18 risky" was too kind: on fresh prompts the old question found only about half. The
 router now asks which area the work touches. These are fresh prompts, written before the wording was tested on them:
 
 | | Old question, Gemma | **Now, `gemma4:e4b`** | Now, `qwen3:4b` |

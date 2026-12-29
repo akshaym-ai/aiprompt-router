@@ -1,6 +1,6 @@
 [project]
 name = "claude-router"
-version = "0.2.0"
+version = "0.3.0"
 description = "Run Claude Code through a local router that picks Haiku, Sonnet, Opus or Fable per prompt."
 license = "MIT"
 license-files = ["LICENSE"]

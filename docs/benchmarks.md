@@ -5,7 +5,7 @@ pass or fail. What it all means is in [what we learned](findings.md).
 
 Each cell shows runs passed, average cost and average time.
 
-| # | Task | Level | Haiku | Sonnet | Opus | Router v0.2.0 | Router v2 |
+| # | Task | Level | Haiku | Sonnet | Opus | Router v0.2.0 | Router v0.3.0 |
 |---|---|---|---:|---:|---:|---:|---:|
 | 01 | [URL slug](#01-url-slug) | Easy | ✅ 1/1, $0.005, 11 s | ✅ 3/3, $0.058, 8 s | ✅ 1/1, $0.195, 8 s | ✅ 2/2, $0.004, 12 s | ✅ 2/2, $0.004, 10 s |
 | 02 | [Pagination bug](#02-pagination-bug) | Easy | ✅ 1/1, $0.004, 8 s | ✅ 3/3, $0.065, 9 s | ✅ 1/1, $0.133, 11 s | ✅ 2/2, $0.057, 9 s | ✅ 2/2, $0.060, 9 s |
@@ -48,7 +48,7 @@ Each cell shows runs passed, average cost and average time.
 | Always Sonnet | 31.6 of 32 | $7.82 | 68 min | 100 |
 | Always Opus | 32.0 of 32 | $20.52 | 96 min | 36 |
 | Router v0.2.0 | 31.0 of 32 | $8.58 | 69 min | 64 |
-| **Router v2** | 32.0 of 32 | $8.60 | 72 min | 64 |
+| **Router v0.3.0** | 32.0 of 32 | $8.60 | 72 min | 64 |
 
 Tasks we ran more than once are averaged first. Costs are list-price estimates. The two earlier routers, on
 the first 18 tasks: scoring prompts from 0 to 1 solved 18 for $9.11, and starting on Haiku solved 17 for $0.73.
@@ -65,10 +65,10 @@ the first 18 tasks: scoring prompts from 0 to 1 solved 18 for $9.11, and startin
   the limit still passes if the code it left behind is correct.
 - **The learned router started with an empty memory**, and kept it for both passes. In the second pass it had
   already seen every prompt.
-- **Router v2 ran later**, twice, each time from an empty memory. One fresh Sonnet pass ran side by side with the first: v2 solved
+- **Router v0.3.0 ran later**, twice, each time from an empty memory. One fresh Sonnet pass ran side by side with the first: v0.3.0 solved
   32 for $8.62, Sonnet solved 31 for $8.10.
-- **One v2 pass is left out of the table.** It used an earlier wording of the risk question, solved 32 and cost $10.29. Two of
-  the tasks in it (04 and 21) helped us fix that wording, so part of v2's lower cost comes from having seen them.
+- **One v0.3.0 pass is left out of the table.** It used an earlier wording of the risk question, solved 32 and cost $10.29. Two of
+  the tasks in it (04 and 21) helped us fix that wording, so part of v0.3.0's lower cost comes from having seen them.
 - **We repeated tasks 11 and 17** on each model, because the router missed them once.
 - **Times are rough.** The first single-model runs of tasks 1 to 18 shared a laptop that overheated.
 - After these runs we fixed several bugs that an independent code review found, mostly in how outcomes are

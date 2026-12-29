@@ -15,7 +15,7 @@ FILES = [
     "repeats-2026-12-27", "repeats-opus-2026-12-27", "v2-pass2-2026-12-28", "v2-pass3-2026-12-28",
 ]
 # Left out: v2-2026-12-28, a pass with an earlier wording of the risk question.
-MODES = {"haiku": "Always Haiku", "sonnet": "Always Sonnet", "opus": "Always Opus", "router_learned": "Router v0.2.0", "router_v2": "**Router v2**"}
+MODES = {"haiku": "Always Haiku", "sonnet": "Always Sonnet", "opus": "Always Opus", "router_learned": "Router v0.2.0", "router_v2": "**Router v0.3.0**"}
 
 
 def main() -> None:

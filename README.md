@@ -31,7 +31,7 @@ flowchart LR
 | Always Haiku | 30.2 of 32 | $2.82 | 134 min | 38 |
 | Always Sonnet | 31.6 of 32 | $7.82 | 68 min | 100 |
 | Always Opus | 32.0 of 32 | $20.52 | 96 min | 36 |
-| **Router v2** | 32.0 of 32 | $8.60 | 72 min | 64 |
+| **Router v0.3.0** | 32.0 of 32 | $8.60 | 72 min | 64 |
 
 - **Against always Opus: 58% cheaper and about a quarter faster**, and it solved every task in both passes.
 - **Against always Sonnet: slightly more solved, about 10% more expensive.** The extra money is Opus reviews of risky

@@ -61,7 +61,7 @@ The router only learns what it can see. Ideas:
 
 ### 3. Spend less on reviews
 
-Reviews are the whole price gap to Sonnet: about $0.97 of $8.60 a pass. v2 stopped reviewing work that was only hard. Next idea: let a fresh
+Reviews are the whole price gap to Sonnet: about $0.97 of $8.60 a pass. v0.3.0 stopped reviewing work that was only hard. Next idea: let a fresh
 Sonnet do some of the reviews, at half the price, if it finds the same mistakes.
 
 **Done when** the router costs no more than plain Sonnet on our tasks and still reviews every risky one.
@@ -75,7 +75,7 @@ codebases and long chats.
 
 ### 5. Learn faster
 
-v2 no longer overreacts to one early complaint, but three in a row on a new install still send everything to Opus.
+v0.3.0 no longer overreacts to one early complaint, but three in a row on a new install still send everything to Opus.
 [Details](design.md#how-much-does-it-remember-and-why).
 
 The simulation shows a lot of room: $1.00 per task against a perfect $0.74. Ideas: look at the project as well as
