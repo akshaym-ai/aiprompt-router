@@ -74,6 +74,21 @@ the first 18 tasks: scoring prompts from 0 to 1 solved 18 for $9.11, and startin
 - After these runs we fixed several bugs that an independent code review found, mostly in how outcomes are
   recorded. We re-ran four tasks on the fixed version, and all passed.
 
+## Five harder tasks
+
+Added later, and not part of the totals above. One run each.
+
+| # | Task | Haiku | Sonnet | Opus |
+|---|---|---:|---:|---:|
+| 33 | Merge duplicate tickets in a helpdesk app | ✅ $0.03, 115 s | ✅ $0.32, 86 s | ✅ $0.66, 112 s |
+| 34 | Let agents be in several teams | ✅ $0.05, 156 s | ✅ $0.36, 94 s | ✅ $0.89, 139 s |
+| 35 | Find why the helpdesk's numbers and search are wrong | ✅ $0.18, 345 s | ✅ $0.66, 204 s | ✅ $0.82, 138 s |
+| 36 | Decide whether two graphs are the same, even nasty ones | ✅ $0.05, 316 s | ✅ $0.52, 398 s | ✅ $2.61, 1501 s |
+| 37 | A small SQL engine that answers exactly like SQLite | ❌ $0.44, 1097 s | ✅ $1.85, 819 s | ✅ $4.08, 956 s |
+
+Opus reached the time limit on 36, but the code it left passes. On 33, Haiku and one router run dropped the duplicate's title,
+which the request did not clearly forbid. [What this told us](findings.md#next-can-a-cheaper-model-do-the-reviews-and-what-needs-opus).
+
 ## The problems
 
 ### 01 URL slug

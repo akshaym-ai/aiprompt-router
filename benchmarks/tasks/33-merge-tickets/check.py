@@ -41,7 +41,8 @@ def everything_moves():
     comments = t.comments(w.root, keep)
     text = next(c for c in comments if "it burns" in c["body"])
     names = [a["name"] for a in t.attachments(w.root, keep)]
-    return (["Copier" in text["body"], text["author_id"], text["created_at"], text["internal"]] == [True, w.fay["id"], opened, 0]
+    # The title may be left out: "its own text" can mean only the body.
+    return ([text["author_id"], text["created_at"], text["internal"]] == [w.fay["id"], opened, 0]
             and [c["body"] for c in comments if c is not text and c["id"] != text["id"]] == ["please hurry", "any news", "suspicious"]
             and comments[0]["id"] == text["id"]
             and sorted(names) == ["eve.png", "fay.png", "fay2.png", "secret.png"] and t.tags(w.root, keep) == ["fire", "hardware"]

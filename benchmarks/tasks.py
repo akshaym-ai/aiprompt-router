@@ -30,10 +30,13 @@ MODES = {
     "router_score": [],
     "router_review": [],
     "router_learned": [],
+    "router_opus_review": [],
+    "router_sonnet_review": [],
 }
 MODE_ENV = {"router": {"CLAUDE_ROUTER_STRATEGY": "start_cheap"}, "router_score": {"CLAUDE_ROUTER_STRATEGY": "score"},
             "router_review": {"CLAUDE_ROUTER_STRATEGY": "build_review", "CLAUDE_ROUTER_CLASSIFIER": "gemma4:e4b"},
             "router_learned": {"CLAUDE_ROUTER_STRATEGY": "learned", "CLAUDE_ROUTER_CLASSIFIER": "gemma4:e4b"}}
+MODE_ENV |= {f"router_{r}_review": MODE_ENV["router_learned"] for r in ("opus", "sonnet")}
 TIME_LIMIT_S = 12 * 60
 LONG_TIME_LIMIT_S = 25 * 60  # tasks from 19 on
 
@@ -92,8 +95,9 @@ def run(task: str, mode: str, n: int, source: Path | None = None, start: Path | 
     project, config, log = work / "project", work / "router.toml", work / "log.jsonl"
     shutil.copytree(start, project) if start.exists() else project.mkdir()
     # The learned router keeps its memory from one task to the next. Run it with --parallel 1.
-    memory = Path(tempfile.gettempdir()) / "claude-router-benchmark-learning.db"
-    config.write_text(f'[logging]\ndecisions_path = "{log}"\nlearning_path = "{memory}"\n')
+    memory = Path(tempfile.gettempdir()) / f"claude-router-benchmark-{mode}.db"
+    review = f'[routing]\nreviewer = "{mode.split("_")[1]}"\n' if mode.endswith("_review") else ""
+    config.write_text(f'{review}[logging]\ndecisions_path = "{log}"\nlearning_path = "{memory}"\n')
     env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDECODE", "CLAUDE_CODE_", "CLAUDE_EFFORT"))}
     env["CLAUDE_ROUTER_CONFIG"] = str(config)
     env.update(MODE_ENV.get(mode, {}))

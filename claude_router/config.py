@@ -311,7 +311,7 @@ minute_value = 0.10                 # a minute of waiting; higher = faster model
 explore = 0.02                      # how often to try a neighbouring model, to keep learning
 
 review = true                       # have `reviewer` check risky work before it finishes
-reviewer = "opus"
+reviewer = "opus"                   # "sonnet" costs about half as much, but missed a mistake that opus found
 move_up_on_complaint = true         # "still broken" -> next model up
 move_up_after_failures = 3          # failing commands in a row; 0 = never
 

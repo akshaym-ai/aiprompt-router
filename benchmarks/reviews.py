@@ -6,6 +6,7 @@ The reviewer is not told whether there is a mistake.
 
     python benchmarks/reviews.py --check                 # free: every planted mistake must fail the tests
     python benchmarks/reviews.py results.jsonl [--modes sonnet,opus] [--repeats 1] [--budget 10]
+    python benchmarks/reviews.py results.jsonl --found 37-mini-sql=bench-abc     # review a failed run of tasks.py instead
 """
 
 import argparse
@@ -94,6 +95,9 @@ def source_of(task: str) -> Path:
 def build(case: tuple, target: Path) -> None:
     task, name, file, right, wrong = case
     source = source_of(task)
+    if file == "found":
+        shutil.copytree(Path(tempfile.gettempdir()) / name / "project", target, ignore=shutil.ignore_patterns("__pycache__"))
+        return
     if file == "billing":
         billing.build(target, right)
         return
@@ -115,7 +119,8 @@ def review_prompt(task: str, project: Path) -> str:
     for path in sorted(project.rglob("*.py")):
         name = path.relative_to(project)
         before = source / "start" / name
-        if "tests" not in name.parts and (not before.exists() or before.read_text() != (source / "answer" / name).read_text()):
+        after = source / "answer" / name if (source / "answer").exists() else path
+        if "tests" not in name.parts and (not before.exists() or before.read_text() != after.read_text()):
             changed.append(str(name))
     note = REVIEW_NOTE[REVIEW_NOTE.index(REVIEW_MARK):].split("\n\nWhen it is done, give the user")[0]
     note = note.replace("<the user's request, word for word>", (source / "prompt.txt").read_text().strip())
@@ -143,6 +148,7 @@ def main() -> None:
     p.add_argument("--check", action="store_true")
     p.add_argument("--modes", default="sonnet,opus")
     p.add_argument("--cases", default="", help="comma-separated names; default all")
+    p.add_argument("--found", default="", help="comma-separated task=folder, from the `work` of a failed run")
     p.add_argument("--repeats", type=int, default=1)
     p.add_argument("--parallel", type=int, default=4)
     p.add_argument("--budget", type=float, default=10)
@@ -176,7 +182,8 @@ def main() -> None:
                   f"{r['api_error'] or ''}", flush=True)
 
     wanted = args.cases.split(",") if args.cases else None
-    jobs = [(c, m, n) for n in range(args.repeats) for c in CASES for m in args.modes.split(",") if not wanted or c[1] in wanted]
+    cases = [(*pair.split("="), "found", 0, 0) for pair in args.found.split(",")] if args.found else CASES
+    jobs = [(c, m, n) for n in range(args.repeats) for c in cases for m in args.modes.split(",") if not wanted or c[1] in wanted]
     with ThreadPoolExecutor(args.parallel) as pool:
         list(pool.map(job, jobs))
 

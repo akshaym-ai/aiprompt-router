@@ -184,6 +184,50 @@ checked the judge mostly on prompts we already knew.
 | Ask "what is the worst that could happen?" | Called far too much risky, even "what's the default port for redis" |
 | Let one model's results also count for the others | Cured the overreaction, but made routing worse overall |
 
+### Next: can a cheaper model do the reviews, and what needs Opus?
+
+Reviews are the whole price gap to Sonnet, so we tested whether Sonnet could do them. Each reviewer started fresh, got the router's own
+instructions, and was not told whether anything was wrong.
+
+| What was reviewed | Sonnet | Opus |
+|---|---:|---:|
+| Finished code with one mistake planted by us, repaired | 13 of 13 | 13 of 13 |
+| Correct code, still correct afterwards | 3 of 3 | 3 of 3 |
+| Cost of those 16 reviews | $4.02 | $7.33 |
+| Two Haiku projects with real mistakes, repaired | **1 of 2** | **2 of 2** |
+| Cost of those two reviews | $1.96 | $4.43 |
+
+- **Planted mistakes were too easy to show a difference.** Real ones did: Sonnet left 6 of 652 Markdown examples wrong, where Opus
+  got them all right.
+- **So Opus stays the reviewer.** Two projects are little proof, but reviews are for risky work, where a miss costs most.
+  `reviewer = "sonnet"` is there if you prefer the lower price. In the real router it cut three reviewed tasks from $1.94 to $1.55.
+
+**Then we looked for work that needs Opus**, with five harder tasks: three vague requests on a helpdesk app with house rules, telling
+nasty graphs apart, and an SQL engine that must match SQLite. One run each:
+
+| | Haiku | Sonnet | Opus |
+|---|---:|---:|---:|
+| Solved | 4 of 5 | 5 of 5 | 5 of 5 |
+| Cost | $0.75 | $3.71 | $9.06 |
+| Time | 34 min | 27 min | 47 min |
+
+We still have not found any.
+
+**What didn't work: let Haiku build and Sonnet check.** On big tasks the check costs as much as the work. The SQL engine came to $1.98
+that way, against $1.85 for Sonnet alone. The Markdown parser cost more too, and was still wrong.
+
+**The surprise is how good Haiku is.** All our runs of Haiku and Sonnet alone, by level:
+
+| Level | Haiku solved | Sonnet solved | Haiku, one pass | Sonnet, one pass |
+|---|---:|---:|---:|---:|
+| Easy, medium and hard (27 tasks) | 30 of 30 | 81 of 83 | $0.82, 62 min | $3.95, 38 min |
+| Very hard (5 tasks) | 4 of 8 | 17 of 17 | $2.00, 72 min | $3.88, 29 min |
+| The five new ones | 4 of 5 | 5 of 5 | $0.75, 34 min | $3.71, 27 min |
+
+On paper, Haiku for all but the very hard tasks would solve the first 32 for about $4.70 in 91 minutes, against $7.82 in 68 for Sonnet. We
+have **not** run that. Most of Haiku's tasks were run once, we picked the split after seeing the results, and the judge
+cannot yet tell hard from very hard.
+
 ## What makes the learned router work
 
 How it chooses is in the [model choice guide](complexity.md#learned). These details made the difference:
@@ -256,6 +300,10 @@ We made them as alike as real ones, and much of the lead went away.
 
 ## Mistakes in our own testing
 
+- **Three of our newest hidden tests were unfair, always to Sonnet or Haiku.** One read the mailbox before a mail sent in the background had
+  arrived, one expected an erased person's words to stay in stored mails, and one insisted on a title the request did not
+  clearly ask for. We read every failure, loosened those tests for all models and checked the saved code again. The first
+  verdicts are kept in the result files as `first_check`.
 - Test programs started by the models kept running after their session ended and overheated the laptop. The runner
   now stops them.
 - Several hidden tests were unfair at first, checking things the prompt never asked for. Running a known-good

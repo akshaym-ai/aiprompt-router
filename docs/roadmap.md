@@ -27,7 +27,7 @@ about even with always using Sonnet.
 
 | Kind | What it covers | Cost to run |
 |---|---|---|
-| 187 automated tests | Choosing, learning, moving up, reviews, privacy, logins, broken files, outages, setup, and the examples in these docs | Free, seconds |
+| 188 automated tests | Choosing, learning, moving up, reviews, privacy, logins, broken files, outages, setup, and the examples in these docs | Free, seconds |
 | [32 coding tasks](benchmarks.md) | Real Claude Code sessions checked by hidden tests | About $8 of usage per pass |
 | [Simulation](findings.md#the-simulation) | 3,000 tasks in worlds where different models are best | Free |
 | [Judge comparison](judges.md) | Size, risk, speed and memory of local models | Free, but large downloads |
@@ -59,17 +59,21 @@ The router only learns what it can see. Ideas:
 
 **Done when** fewer wrong answers are recorded as right.
 
-### 3. Spend less on reviews
+### 3. Use Haiku where it is good enough
 
-Reviews are the whole price gap to Sonnet: about $0.97 of $8.60 a pass. v0.3.0 stopped reviewing work that was only hard. Next idea: let a fresh
-Sonnet do some of the reviews, at half the price, if it finds the same mistakes.
+Haiku solved all 30 runs of our easy, medium and hard tasks for about a fifth of Sonnet's price, and failed half of the very hard
+ones. The router gives it little of that work today. We need to:
 
-**Done when** the router costs no more than plain Sonnet on our tasks and still reviews every risky one.
+- Run Haiku several times on those tasks, because most were run once.
+- Teach the judge to tell hard from very hard, such as a whole parser written from a standard.
+- Let people say how much waiting is worth. Haiku takes longer, and `minute_value` already decides that trade.
+
+**Done when** the router solves as many tasks as plain Sonnet for clearly less money, on tasks we did not use to tune it.
 
 ### 4. Find work that needs Opus
 
-Sonnet solved every one of the 32 tasks at least once, so our benchmark cannot show the value of moving up. We need vague requests, large
-codebases and long chats.
+Sonnet solved every one of our 37 tasks at least once, including five we made harder on purpose. The only place Opus did better was
+[repairing real mistakes in a review](findings.md#next-can-a-cheaper-model-do-the-reviews-and-what-needs-opus), on two projects. Large codebases and long chats are still to be tried.
 
 **Done when** several tasks fail on Sonnet and pass on Opus, more than once.
 

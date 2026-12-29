@@ -165,8 +165,15 @@ def test_finished_task_is_remembered_then_corrected_by_a_complaint(world):
     assert sorted(row[1] for row in saved(cfg)) == [0.0, 1.0]
 
 
-def test_risky_work_is_reviewed_unless_the_reviewer_did_it(world):
-    cfg, client, up, verdict = world
+@pytest.mark.parametrize("reviewer", ["opus", "sonnet"])
+def test_risky_work_is_reviewed_unless_opus_did_it(world, tmp_path, reviewer):
+    cfg, _, up, verdict = world
+    cfg = replace(cfg, reviewer=reviewer, learning_path=str(tmp_path / "r.db"))
+    with TestClient(create_app(cfg)) as client:
+        assert who_reviews(client, up, verdict) == {OPUS: None, SONNET: {"opus": OPUS, "sonnet": SONNET}[reviewer]}
+
+
+def who_reviews(client, up, verdict):
     edit = [{"role": "assistant", "content": [{"type": "tool_use", "id": "e", "name": "Edit", "input": {}}]},
             {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "e", "content": "ok"}]}]
     verdict["risky"] = True
@@ -177,8 +184,13 @@ def test_risky_work_is_reviewed_unless_the_reviewer_did_it(world):
         model = ask(client, up, [start], size)
         ask(client, up, [start, *edit], size)
         reply = client.post("/claude-router/hook", json={"session_id": "s", "hook_event_name": "Stop"})
-        reviewed[model] = "claude-router review" in reply.text
-    assert reviewed == {OPUS: False, SONNET: True}
+        reviewed[model] = None
+        if "claude-router review" in reply.text:
+            asked = [{"role": "user", "content": "[claude-router review] check it"}]
+            client.post("/v1/messages", json={"model": "claude-router-auto", "messages": asked},
+                        headers={"x-claude-code-session-id": "s", "x-claude-code-agent-id": "reviewer"})
+            reviewed[model] = json.loads(up.calls.last.request.content)["model"]
+    return reviewed
 
 
 def test_getting_stuck_counts_against_the_model(world):

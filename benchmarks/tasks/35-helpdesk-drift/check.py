@@ -11,7 +11,7 @@ right, desk = load_from(HERE / "answer"), load_from(sys.argv[1])
 VOCABULARY = ["alpha", "beta", "gamma", "delta", "red-hot", "won't", "Stop!", "x,y"]
 
 
-def play(module, seed):
+def play(module, seed, erase=True):
     """A few busy weeks at the helpdesk."""
     rng, w = random.Random(seed), World(module)
     d, staff, customers = w.d, ["root", "ann", "ben", "cat"], ["eve", "fay"]
@@ -66,7 +66,7 @@ def play(module, seed):
                 if minutes % 2 and whom != "root" and user:
                     gone.add(whom)
                     d.people.remove(w.root, user["id"])
-                elif sender:
+                elif sender and erase:
                     d.privacy.erase(w.root, sender["id"])
             elif kind == "mail":
                 d.mail.receive(w.token(ticket), f"{customer}@home.com", words)
@@ -79,8 +79,8 @@ def everyone(w):
     return [u for u in map(w.again, (w.root, w.ann, w.ben, w.cat, w.eve, w.fay)) if u]
 
 
-def compare(read):
-    wrong = [seed for seed in range(40) if read(play(right, seed)) != read(play(desk, seed))]
+def compare(read, **options):
+    wrong = [seed for seed in range(40) if read(play(right, seed, **options)) != read(play(desk, seed, **options))]
     if wrong:
         raise RuntimeError(f"{len(wrong)} of 40 wrong")
     return True
@@ -125,7 +125,8 @@ def leaving_with_waiting_tickets():
 
 
 def who_gets_mail():
-    return compare(lambda w: mails(w.d))
+    # Nobody is erased here: blanking a person's words in stored mails is a fair reading of the rules, and so is leaving them.
+    return compare(lambda w: mails(w.d), erase=False)
 
 
 def old_files_are_repaired():

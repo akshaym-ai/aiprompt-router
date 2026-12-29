@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from .classifier import ClassifierResult, has_plan
 from .config import Config
 from .decisionlog import prompt_tokens
-from .models import rates_for
+from .models import FAMILIES, rates_for
 
 _INTERCEPT_ACTIONS = {"suggest", "block"}
 _MAX_CONVERSATIONS = 1000
@@ -283,8 +283,11 @@ def start_prompt(
         return
     conversation.edited = conversation.awaiting_reviewer = False
     conversation.phase = "plan" if main and result.size == "complex" and has_planner(cfg) else None
-    if cfg.strategy == "learned":  # no point in paying a model to check itself
-        wanted = result.risky and decision.model != cfg.at_least(cfg.reviewer, latest)
+    if cfg.strategy == "learned":
+        # Opus and better do not need a second look from the same model or a weaker one. A cheaper model does, and
+        # a fresh start finds mistakes even when the reviewer is the same model as the builder.
+        enough = {cfg.at_least(f, latest) for f in FAMILIES[max(FAMILIES.index("opus"), FAMILIES.index(cfg.reviewer)):]}
+        wanted = result.risky and decision.model not in enough
     else:
         wanted = result.risky or result.size == "complex"
     conversation.needs_review = cfg.review and main and wanted
