@@ -45,6 +45,22 @@ What we noticed:
 
 The labels are our opinion, and we picked the winner on the same prompts. Treat gaps of two or three as a tie.
 
+## With and without a GPU
+
+Measured on an M5 Max Mac with 48 GB. Times are typical for 10 short prompts. The long prompt had about 5,500 characters.
+
+| | `gemma4:e4b`, GPU | `qwen3:4b`, GPU | `qwen3:4b`, no GPU | `qwen3:4b`, no GPU, 4 threads |
+|---|---:|---:|---:|---:|
+| Judging a short prompt | 0.2 s | 0.4 s | 3.1 s | 3.7 s |
+| Judging a long prompt | 2.7 s | 1.8 s | 44 s | 64 s |
+| Memory finder, per prompt | 0.01 s | 0.01 s | 0.2 s | 0.3 s |
+| Memory used by both models | 10.1 to 10.7 GB | 3.6 GB | 4.0 GB | 4.0 GB |
+
+- **Use a GPU.** The router waits at most 20 seconds per question (`timeout_s` under `[ollama]`). We raised that limit for this test.
+- **An ordinary computer without a GPU will probably be slower still**, because this Mac's processor is fast.
+- **We could not test `gemma4:e4b` without a GPU.** On this Mac, Ollama runs it on the GPU even when told not to.
+- **Not tested:** Windows, Linux, separate graphics cards, and Macs with less memory.
+
 ## Risk is now its own question
 
 The table above is from before v0.3.0. Its "18 of 18 risky" was too kind: on fresh prompts the old question found only about half. The

@@ -53,6 +53,28 @@ Costs are estimated from list prices. Tasks ran one to five times, so small diff
 | [Local models](docs/judges.md) | 16 models compared as the judge: accuracy, speed, memory |
 | [Model choice guide](docs/complexity.md) | How it decides, and how to tune it |
 
+## What your computer needs
+
+Claude itself runs online. Only the two small local models run on your machine.
+
+| | Light setup | Full setup |
+|---|---|---|
+| **Judge** | `qwen3:4b` | `gemma4:e4b` |
+| **Memory (RAM)** | 16 GB suggested | 32 GB suggested |
+| **Used by both models** | about 4 GB | about 11 GB |
+| **Free disk space** | about 3.5 GB | about 10.5 GB |
+| **Graphics (GPU)** | Apple M series, or a card with 6 GB or more | Apple M series, or a card with 12 GB or more |
+
+- **Any Apple M-series Mac** has a GPU that Ollama can use. It shares the computer's normal memory, so only the RAM row matters.
+- **On Windows or Linux**, check that [Ollama supports your card](https://docs.ollama.com/gpu).
+- **Without a GPU, we do not recommend it.** On our fast Mac with the GPU off, `qwen3:4b` took 3 to 4 seconds to judge a short
+  prompt instead of 0.4, and over 40 seconds for a long one. The router stops waiting after 20 seconds per question and
+  keeps the current model. This includes Intel Macs, where Ollama cannot use the GPU.
+- **Ollama needs** macOS 14 or newer, or Windows 10 22H2 or newer.
+
+We measured memory use and speed on one Mac (M5 Max, 48 GB). The suggested RAM and card sizes are our estimates with room to spare, and we
+have not tested smaller machines, Windows or Linux. [The measurements](docs/judges.md#with-and-without-a-gpu).
+
 ## Quick start
 
 You need Python 3.11 or newer, [Claude Code](https://code.claude.com/docs/en/setup)
@@ -68,7 +90,7 @@ claude-router setup     # downloads two local models and writes the config
 
 `setup` picks a judge that fits your machine:
 
-| Your memory | Judge | It needs | Risky work found | Complaints noticed |
+| Your memory | Judge | The judge uses | Risky work found | Complaints noticed |
 |---|---|---:|---:|---:|
 | 32 GB or more | `gemma4:e4b` | about 10 GB | 25 of 28 | 23 of 24 |
 | Less, or `setup --light` | `qwen3:4b` | about 3 GB | 23 of 28 | 16 of 24 |
