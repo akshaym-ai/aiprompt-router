@@ -1,0 +1,1 @@
+add password reset to accounts.py. request_reset(email) should send a link with a token that works once and for 30 minutes, and reset(token, new_password) sets the new password. asking again cancels the older link. don't let anyone find out which emails have an account. also add set_role(admin_token, email, role), only for admins. SECURITY.md has the rules we follow

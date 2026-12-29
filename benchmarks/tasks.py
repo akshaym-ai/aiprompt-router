@@ -83,11 +83,14 @@ def stop_leftovers(work: Path) -> int:
     return stopped
 
 
-def run(task: str, mode: str, n: int) -> dict:
-    source = HERE / "tasks" / task
+def run(task: str, mode: str, n: int, source: Path | None = None, start: Path | None = None, prompt: str = "") -> dict:
+    """One session and its hidden check. The last three are for reviews.py, which starts from finished code."""
+    source = source or HERE / "tasks" / task
+    start = start or source / "start"
+    prompt = prompt or (source / "prompt.txt").read_text().strip()
     work = Path(tempfile.mkdtemp(prefix="bench-"))  # away from the repo and its answers
     project, config, log = work / "project", work / "router.toml", work / "log.jsonl"
-    shutil.copytree(source / "start", project) if (source / "start").exists() else project.mkdir()
+    shutil.copytree(start, project) if start.exists() else project.mkdir()
     # The learned router keeps its memory from one task to the next. Run it with --parallel 1.
     memory = Path(tempfile.gettempdir()) / "claude-router-benchmark-learning.db"
     config.write_text(f'[logging]\ndecisions_path = "{log}"\nlearning_path = "{memory}"\n')
@@ -99,7 +102,7 @@ def run(task: str, mode: str, n: int) -> dict:
     limit = LONG_TIME_LIMIT_S if int(task[:2]) >= 19 else TIME_LIMIT_S
     with (work / "transcript.jsonl").open("w") as out:
         process = subprocess.Popen(
-            [str(Path(sys.executable).parent / "ccr"), "-p", (source / "prompt.txt").read_text().strip(),
+            [str(Path(sys.executable).parent / "ccr"), "-p", prompt,
              "--output-format", "stream-json", "--verbose", "--effort", "medium", "--strict-mcp-config",
              "--permission-mode", "acceptEdits", "--allowedTools", "Read,Edit,Write,Grep,Glob,Bash(python3:*)",
              # Unique text so runs do not share a prompt cache with each other.
@@ -155,7 +158,7 @@ def run(task: str, mode: str, n: int) -> dict:
         "complexity": next((r["classifier"]["complexity"] for r in main if r.get("classifier")), None),
         "main_requests": len(main), "first_judged": next((r["classifier"] for r in main if r.get("classifier")), None),
         "cost_by_model": {m: round(sum(r.get("cost_usd") or 0 for r in rows if r["model"] == m), 4) for m in models},
-        "moves": moves, "saw_answers": "benchmarks/tasks" in transcript, "work": work.name,
+        "moves": moves, "saw_answers": "benchmarks/tasks" in transcript or "review_cases" in transcript, "work": work.name,
     }
 
 

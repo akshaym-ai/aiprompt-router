@@ -1,0 +1,7 @@
+we need to answer sql in a place where there's no database. write minisql.py with query(tables, sql): tables is {name: (list of column names, list of rows)}, values are None, int, float or str, and it returns the rows of one SELECT as a list of tuples, exactly what sqlite would return if those tables had been created without column types. it has to cover:
+- joins (comma, inner, cross, left) with on, aliases, table.*, where, group by, having, order by (asc/desc, nulls first/last, column numbers, aliases, expressions), limit and offset, distinct
+- count, sum, total, avg, min, max, also with distinct and with filter (where ...)
+- union, union all, intersect, except; with (not recursive); subqueries in from, scalar ones, in and exists, also when they use columns from outside
+- + - * / % ||, comparisons, is, is not, between, in, like, not/and/or, both kinds of case, cast to integer/real/text
+- abs, length, lower, upper, substr, replace, trim, instr, coalesce, ifnull, nullif, round, typeof, min and max with several arguments
+raise ValueError for sql that is wrong, like an unknown column or table. don't use sqlite3 or start other programs. standard library only
